@@ -1,0 +1,129 @@
+.gallery {
+  padding-top: var(--nav-height);
+}
+
+[data-palette="ayllu"] {
+  --door: #2d58b3;
+  --door-dark: #122d6e;
+  --door-light: #83a4ed;
+  --room-tint: #a0bafb;
+}
+
+[data-palette="ayni"] {
+  --door: #76688f;
+  --door-dark: #483c5c;
+  --door-light: #b9a8d7;
+  --room-tint: #c9b8ef;
+}
+
+[data-palette="financer"] {
+  --door: #71917c;
+  --door-dark: #3a5948;
+  --door-light: #a9c9ad;
+  --room-tint: #b1d9c0;
+}
+
+[data-palette="sabor"] {
+  --door: #b7643a;
+  --door-dark: #72391f;
+  --door-light: #edaa77;
+  --room-tint: #efb892;
+}
+
+.door-bay[data-focused="true"] {
+  z-index: 2;
+}
+
+.room-content {
+  padding-top: var(--nav-height);
+}
+
+.room-intro > .room-subtitle {
+  margin-top: 14px;
+  color: var(--room-tint);
+  font-size: clamp(14px, 1.4vw, 20px);
+  font-weight: 620;
+  line-height: 1.35;
+}
+
+.room-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 0;
+  margin-top: 13px;
+  color: var(--ink-muted);
+  font-size: clamp(11px, 1.1vw, 13px);
+  line-height: 1.5;
+}
+
+.room-meta li {
+  margin-right: 10px;
+}
+
+.room-meta li:first-child {
+  color: #e5e8ee;
+}
+
+.room-meta li:not(:last-child)::after {
+  content: '·' / '';
+  margin-left: 10px;
+  color: var(--room-tint);
+}
+
+.room-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.room-links a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 9px;
+  padding-inline: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--room-tint);
+  font-size: 13px;
+  font-weight: 650;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.room-links a:is(:hover, :focus-visible) {
+  border-color: var(--room-tint);
+  background: #e5edff0b;
+}
+
+.room-private {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.room-private svg {
+  flex: none;
+}
+
+@media (max-width: 700px) {
+  .room-meta li:not(:last-child)::after {
+    content: none;
+  }
+
+  .room-meta li:last-child {
+    flex-basis: 100%;
+  }
+
+  .door-bay {
+    width: min(100%, clamp(78px, calc((100svh - 250px) * .218), 120px));
+  }
+
+  .door-plaque {
+    font-size: clamp(8px, 2vw, 11px);
+  }
+
+}

@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <style>
+      .layer-window { transform: translate(84px, 124px); }
+      .layer-message { transform: translate(190px, 38px); }
+      .layer-receipt { transform: translate(436px, 376px); }
+    </style>
+
+    <!-- Surface gradients (Apple Dark Mode / Titanium) -->
+    <linearGradient id="codeSurface" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#18181b" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#111114" stop-opacity="0.98" />
+    </linearGradient>
+
+    <linearGradient id="cardSurface" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#27272a" stop-opacity="0.96" />
+      <stop offset="100%" stop-color="#1b1b1e" stop-opacity="0.96" />
+    </linearGradient>
+
+    <linearGradient id="specularBorder" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.06" />
+    </linearGradient>
+
+    <linearGradient id="windowBorder" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.05" />
+    </linearGradient>
+
+    <!-- Studio elevation shadows over transparent canvas -->
+    <filter id="windowShadow" x="-12%" y="-12%" width="124%" height="135%">
+      <feDropShadow dx="0" dy="26" stdDeviation="24" flood-color="#000000" flood-opacity="0.65" />
+    </filter>
+
+    <filter id="floatingShadow" x="-18%" y="-18%" width="136%" height="150%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000000" flood-opacity="0.6" />
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.35" />
+    </filter>
+  </defs>
+
+  <!-- ======================================================================= -->
+  <!-- LAYER 1: Floating macOS Dark Code Window (Center Base)                  -->
+  <!-- ======================================================================= -->
+  <g class="layer-window" filter="url(#windowShadow)">
+    <rect width="632" height="304" rx="16" fill="url(#codeSurface)" stroke="url(#windowBorder)" stroke-width="1" />
+
+    <!-- Window Header Bar -->
+    <path d="M 16 0.5 H 616 A 15.5 15.5 0 0 1 631.5 16 V 42 H 0.5 V 16 A 15.5 15.5 0 0 1 16 0.5 Z" fill="#1e1e22" />
+    <line x1="0.5" y1="42" x2="631.5" y2="42" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1" />
+
+    <!-- Muted macOS Window Controls -->
+    <circle cx="22" cy="21" r="5.5" fill="#3f3f46" />
+    <circle cx="40" cy="21" r="5.5" fill="#3f3f46" />
+    <circle cx="58" cy="21" r="5.5" fill="#3f3f46" />
+
+    <!-- File Tab -->
+    <text x="316" y="25" text-anchor="middle" fill="#a1a1aa" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="500" letter-spacing="-0.01em">
+      TransactionService.java
+    </text>
+
+    <!-- Line Numbers -->
+    <g font-family="JetBrains Mono, SF Mono, Menlo, monospace" font-size="12" fill="#52525b" text-anchor="end">
+      <text x="42" y="76">18</text>
+      <text x="42" y="100">19</text>
+      <text x="42" y="124">20</text>
+      <text x="42" y="148">21</text>
+      <text x="42" y="172">22</text>
+      <text x="42" y="196">23</text>
+      <text x="42" y="220">24</text>
+      <text x="42" y="244">25</text>
+      <text x="42" y="268">26</text>
+    </g>
+
+    <!-- Active Line Highlight -->
+    <rect x="1" y="109" width="630" height="22" fill="#ffffff" fill-opacity="0.035" />
+
+    <!-- Code Content -->
+    <g font-family="JetBrains Mono, SF Mono, Menlo, monospace" font-size="12.5" letter-spacing="-0.01em">
+      <text x="64" y="76" fill="#d4d4d8">
+        <tspan fill="#a1a1aa">@Transactional</tspan>
+      </text>
+      <text x="64" y="100" fill="#f4f4f5">
+        <tspan fill="#93c5fd">public</tspan> Transaction <tspan fill="#e4e4e7">register</tspan><tspan fill="#71717a">(</tspan>TransactionDraft draft<tspan fill="#71717a">) {</tspan>
+      </text>
+      <text x="84" y="124" fill="#f4f4f5">
+        validator.<tspan fill="#cbd5e1">validate</tspan><tspan fill="#71717a">(</tspan>draft<tspan fill="#71717a">);</tspan>
+      </text>
+      <text x="84" y="148" fill="#f4f4f5">
+        <tspan fill="#93c5fd">var</tspan> tx = Transaction.<tspan fill="#cbd5e1">builder</tspan><tspan fill="#71717a">()</tspan>
+      </text>
+      <text x="112" y="172" fill="#d4d4d8">
+        .<tspan fill="#cbd5e1">type</tspan><tspan fill="#71717a">(</tspan>draft.type()<tspan fill="#71717a">)</tspan>
+      </text>
+      <text x="112" y="196" fill="#d4d4d8">
+        .<tspan fill="#cbd5e1">amount</tspan><tspan fill="#71717a">(</tspan>draft.amount()<tspan fill="#71717a">)</tspan>
+      </text>
+      <text x="112" y="220" fill="#d4d4d8">
+        .<tspan fill="#cbd5e1">category</tspan><tspan fill="#71717a">(</tspan>draft.category()<tspan fill="#71717a">)</tspan>
+      </text>
+      <text x="112" y="244" fill="#d4d4d8">
+        .<tspan fill="#cbd5e1">description</tspan><tspan fill="#71717a">(</tspan>draft.description()<tspan fill="#71717a">).</tspan><tspan fill="#cbd5e1">build</tspan><tspan fill="#71717a">();</tspan>
+      </text>
+      <text x="84" y="268" fill="#f4f4f5">
+        <tspan fill="#93c5fd">return</tspan> repository.<tspan fill="#cbd5e1">save</tspan><tspan fill="#71717a">(</tspan>tx<tspan fill="#71717a">);</tspan>
+      </text>
+    </g>
+  </g>
+
+  <!-- ======================================================================= -->
+  <!-- LAYER 2: Floating iOS Dark Message Banner (Top)                         -->
+  <!-- ======================================================================= -->
+  <g class="layer-message" filter="url(#floatingShadow)">
+    <rect width="420" height="76" rx="22" fill="url(#cardSurface)" stroke="url(#specularBorder)" stroke-width="1" />
+
+    <!-- Minimal App Squircle Icon -->
+    <rect x="16" y="16" width="44" height="44" rx="12" fill="#141417" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1" />
+    <path d="M31 38.5c0-3.5 3-6.5 7-6.5s7 3 7 6.5M33.5 29.5h9M33.5 33.5h6" stroke="#f4f4f5" stroke-width="1.6" stroke-linecap="round" />
+
+    <!-- Notification Header + Message -->
+    <text x="74" y="33" fill="#a1a1aa" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="500" letter-spacing="-0.01em">
+      Mensagem
+    </text>
+    <text x="398" y="33" text-anchor="end" fill="#71717a" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="400">
+      agora
+    </text>
+    <text x="74" y="55" fill="#fafafa" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="600" letter-spacing="-0.02em">
+      Gastei R$ 50 no Uber
+    </text>
+  </g>
+
+  <!-- ======================================================================= -->
+  <!-- LAYER 3: Floating Apple Wallet Style Transaction Card (Bottom Right)    -->
+  <!-- ======================================================================= -->
+  <g class="layer-receipt" filter="url(#floatingShadow)">
+    <rect width="312" height="74" rx="20" fill="url(#cardSurface)" stroke="url(#specularBorder)" stroke-width="1" />
+
+    <!-- Minimal Transit Icon Circle -->
+    <circle cx="37" cy="37" r="20" fill="#141417" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1" />
+    <path d="M30.5 39.5v-5l2-4.5h9l2 4.5v5m-13 0h13m-11.5 0v2m10-2v2M33 36.5h1.5m5 0H41" stroke="#e4e4e7" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Merchant and category -->
+    <text x="68" y="34" fill="#fafafa" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="15" font-weight="600" letter-spacing="-0.01em">
+      Uber
+    </text>
+    <text x="68" y="52" fill="#a1a1aa" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12.5" font-weight="400">
+      Transporte · Registrado
+    </text>
+
+    <!-- Amount -->
+    <text x="292" y="42" text-anchor="end" fill="#fafafa" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="15.5" font-weight="600" letter-spacing="-0.02em">
+      − R$ 50,00
+    </text>
+  </g>
+</svg>

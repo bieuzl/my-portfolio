@@ -1,0 +1,103 @@
+.site-header {
+  --nav-accent: #38bdf8;
+  position: fixed;
+  z-index: 30;
+  inset: 0 0 auto;
+  color: #f4f3f0;
+  background: rgb(0 0 0 / 88%);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(16px);
+  transition: background-color 240ms ease, border-color 240ms ease;
+}
+
+.site-header[data-section="home"] {
+  background: rgb(0 0 0 / 74%);
+  border-color: transparent;
+}
+
+.site-nav {
+  display: flex;
+  min-height: var(--nav-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding-inline: var(--gutter);
+}
+
+.wordmark {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.wordmark span { color: var(--nav-accent); }
+
+.site-nav-links {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 2.6vw, 38px);
+}
+
+.site-nav-links a {
+  position: relative;
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  color: #bfc4ce;
+  font-size: 12px;
+  font-weight: 560;
+  white-space: nowrap;
+  transition: color 180ms ease;
+}
+
+.site-nav-links a:hover,
+.site-nav-links a[aria-current] { color: #fff; }
+
+.site-nav-links a::after {
+  position: absolute;
+  inset: auto 0 7px;
+  height: 1px;
+  background: var(--nav-accent);
+  content: "";
+  transform: scaleX(0);
+  transition: transform 220ms ease;
+}
+
+.site-nav-links a[aria-current]::after { transform: scaleX(1); }
+.studio-menu-toggle { display: none; }
+
+@media (max-width: 700px) {
+  .studio-menu-toggle {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .site-nav-links {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: var(--gutter);
+    display: none;
+    width: min(230px, calc(100% - 2 * var(--gutter)));
+    align-items: stretch;
+    gap: 0;
+    padding: 6px 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #181e29;
+  }
+
+  .site-nav-links[data-open="true"] { display: grid; }
+  .site-nav-links a::after { right: auto; width: 25px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-header, .site-nav-links a, .site-nav-links a::after { transition: none; }
+}

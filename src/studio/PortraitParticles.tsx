@@ -1,69 +1,49 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { preload } from 'react-dom'
 import portraitUrl from '../assets/gabriel-particles.png'
-import {
-  clamp, createPortraitMotion, entryEnd, particleStride, samplePortrait, type PortraitLayout, type PortraitPointer,
-} from './portrait-engine'
-import { createCanvasPortrait, createWebGLPortrait } from './portrait-renderer'
-import type { PortraitRequest, PortraitResponse } from './portrait.worker'
+import { createPortraitScene, type PortraitLayout, type PortraitPointer } from './portrait-engine'
+import type { PortraitCommand, PortraitUpdate } from './portrait.worker'
 
 export function PortraitParticles({ visible, reduced }: { visible: boolean; reduced: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const entryStart = useRef<number | null>(null)
+  const entryStartTime = useRef<number | null>(null)
+  const publishEntry = useRef<((time: number | null) => void) | null>(null)
   preload(portraitUrl, { as: 'image' })
 
   useLayoutEffect(() => {
-    entryStart.current = visible ? performance.now() : null
+    entryStartTime.current = visible ? performance.now() : null
+    publishEntry.current?.(entryStartTime.current)
   }, [visible])
 
   useEffect(() => {
     const canvas = canvasRef.current
     const hero = canvas?.parentElement
     if (!canvas || !hero) return
-    const gl = canvas.getContext('webgl', { alpha: true, antialias: false, preserveDrawingBuffer: true })
-    const context = gl ? null : canvas.getContext('2d')
-    let renderer = gl ? createWebGLPortrait(gl) : context && createCanvasPortrait(context)
-    const fallback = !gl
-    canvas.dataset.renderer = fallback ? 'canvas2d' : 'webgl'
+    const context = canvas.getContext('2d')
+    if (!context) return
+    canvas.dataset.renderer = 'canvas2d'
 
     const image = new Image()
     let worker: Worker | undefined
+    let scene: ReturnType<typeof createPortraitScene> | undefined
     let disposed = false
     let inView = false
     let frame = 0
     let needsLayout = true
-    let heroTop = 0
-    let revision = 0
     let layout: PortraitLayout | undefined
+    let heroTop = 0
     let pointer: PortraitPointer | null = null
-    let particles: Float32Array | undefined
-    let motion: ReturnType<typeof createPortraitMotion> | undefined
-    let renderedElapsed = -1
+    let sentPointer: PortraitPointer | null = null
+    let sentProgress = 0
 
-    function send(request: PortraitRequest, transfer: Transferable[] = []) {
-      worker?.postMessage(request, transfer)
+    function send(command: PortraitCommand, transfer: Transferable[] = []) {
+      worker?.postMessage(command, transfer)
     }
 
-    function applyField(data: Float32Array) {
-      if (!layout) return
-      particles = data
-      canvas!.width = Math.round(layout.width * layout.dpr)
-      canvas!.height = Math.round(layout.height * layout.dpr)
-      canvas!.dataset.particles = String(data.length / particleStride)
-      renderer?.resize(layout, data)
-      motion = createPortraitMotion(data, layout.width)
-      if (gl && inView && entryStart.current === null) renderer?.draw(0, 0, motion.offsets, false)
-      renderedElapsed = -1
-    }
-
-    function readOnMainThread() {
-      if (!layout || !image.naturalWidth) return
-      applyField(samplePortrait(image, layout, (width, height) => {
-        const sample = document.createElement('canvas')
-        sample.width = width
-        sample.height = height
-        return sample.getContext('2d', { willReadFrequently: true })
-      }))
+    function sizeCanvas(width: number, height: number, count: number) {
+      canvas!.width = width
+      canvas!.height = height
+      canvas!.dataset.particles = String(count)
     }
 
     function queue() {
@@ -78,44 +58,62 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
         const { clientWidth: width, clientHeight: height } = canvas!
         if (!width || !height) return
         const navHeight = parseFloat(getComputedStyle(canvas!).getPropertyValue('--nav-height')) || 0
+        layout = { width, height, dpr, navHeight }
         heroTop = hero!.getBoundingClientRect().top + window.scrollY
         needsLayout = false
-        if (!layout || layout.width !== width || layout.height !== height || layout.dpr !== dpr || layout.navHeight !== navHeight) {
-          layout = { width, height, dpr, navHeight, fallback }
-          if (worker) send({ type: 'layout', layout, revision: ++revision })
-          else readOnMainThread()
+        send({ type: 'layout', layout, reduced })
+        if (!worker && image.naturalWidth) {
+          scene = createPortraitScene(image, layout, !reduced, (columns, rows) => {
+            const sample = document.createElement('canvas')
+            sample.width = columns
+            sample.height = rows
+            return sample.getContext('2d', { willReadFrequently: true })
+          })
+          sizeCanvas(scene.buffer.width, scene.buffer.height, scene.count)
         }
       }
 
-      if (!motion || !renderer || entryStart.current === null) return
-      const elapsed = reduced ? entryEnd : clamp((time - entryStart.current) / 1000, 0, entryEnd)
-      const scroll = reduced ? 0 : clamp((window.scrollY - heroTop) / layout.height)
-      const rect = pointer && elapsed >= entryEnd && canvas!.getBoundingClientRect()
-      const localPointer = pointer && rect && rect.width && rect.height
-        ? { x: (pointer.x - rect.left) * layout.width / rect.width, y: (pointer.y - rect.top) * layout.height / rect.height }
+      const rect = pointer && canvas!.getBoundingClientRect()
+      const localPointer = pointer && rect?.width && rect.height
+        ? {
+          x: (pointer.x - rect.left) * layout.width / rect.width,
+          y: (pointer.y - rect.top) * layout.height / rect.height,
+        }
         : null
-      const state = motion.step(time, scroll, localPointer)
-      if (elapsed === renderedElapsed && !state.changed) return
-      renderer.draw(elapsed, state.scroll, motion.offsets, state.offsetsChanged)
-      renderedElapsed = elapsed
+
+      const scrollProgress = reduced ? 0 : Math.min(1, Math.max(0, (window.scrollY - heroTop) / layout.height))
+      if (scrollProgress !== sentProgress || localPointer?.x !== sentPointer?.x || localPointer?.y !== sentPointer?.y) {
+        send({ type: 'motion', pointer: localPointer, scrollProgress })
+        sentPointer = localPointer
+        sentProgress = scrollProgress
+      }
+      const dirty = scene?.step(time, localPointer, scrollProgress, entryStartTime.current)
+      if (scene && dirty) context!.putImageData(scene.buffer, 0, 0, dirty.x, dirty.y, dirty.width, dirty.height)
     }
 
-    function sampleOnMainThread(event?: Event) {
+    function fallBackToMainThread(event?: Event) {
       event?.preventDefault()
       worker?.terminate()
       worker = undefined
-      readOnMainThread()
+      needsLayout = true
     }
 
     if (typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function') {
       try {
         worker = new Worker(new URL('./portrait.worker.ts', import.meta.url), { type: 'module' })
-        worker.onerror = sampleOnMainThread
-        worker.onmessage = ({ data }: MessageEvent<PortraitResponse>) => {
-          if (data.revision === revision) applyField(data.particles)
+        publishEntry.current = time => send({ type: 'entry', time: time === null ? null : performance.timeOrigin + time })
+        publishEntry.current(entryStartTime.current)
+        worker.onerror = fallBackToMainThread
+        worker.onmessage = ({ data }: MessageEvent<PortraitUpdate>) => {
+          if (data.type === 'layout') {
+            sizeCanvas(data.width, data.height, data.count)
+          } else {
+            context.putImageData(new ImageData(data.data, data.width, data.height), data.x, data.y)
+            send({ type: 'recycle', buffer: data.data.buffer }, [data.data.buffer])
+          }
         }
       } catch {
-        sampleOnMainThread()
+        fallBackToMainThread()
       }
     }
 
@@ -124,9 +122,9 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
         void createImageBitmap(image).then(bitmap => {
           if (disposed || !worker) bitmap.close()
           else send({ type: 'image', image: bitmap }, [bitmap])
-        }, () => sampleOnMainThread())
+        }, () => fallBackToMainThread())
       } else {
-        readOnMainThread()
+        needsLayout = true
       }
     }
     image.src = portraitUrl
@@ -135,31 +133,22 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
       if (inView && event.pointerType !== 'touch') pointer = { x: event.clientX, y: event.clientY }
     }
     const clearPointer = () => { pointer = null }
-    const contextLost = (event: Event) => {
-      event.preventDefault()
-      renderer = null
-    }
-    const contextRestored = () => {
-      if (!gl) return
-      renderer = createWebGLPortrait(gl)
-      if (layout && particles) applyField(particles)
-    }
-
     const intersection = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting && entry.intersectionRatio > 0
-      if (inView) queue()
-      else {
+      send({ type: 'visibility', active: inView })
+      if (inView) {
+        queue()
+      } else {
         cancelAnimationFrame(frame)
         frame = 0
         clearPointer()
+        sentPointer = null
       }
     }, { threshold: [0, Number.EPSILON] })
     intersection.observe(hero)
 
     const resize = new ResizeObserver(() => { needsLayout = true })
     resize.observe(canvas)
-    canvas.addEventListener('webglcontextlost', contextLost)
-    canvas.addEventListener('webglcontextrestored', contextRestored)
     if (!reduced) {
       window.addEventListener('pointermove', movePointer, { passive: true })
       window.addEventListener('pointerleave', clearPointer)
@@ -173,10 +162,8 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
       resize.disconnect()
       cancelAnimationFrame(frame)
       worker?.terminate()
-      renderer?.dispose()
+      publishEntry.current = null
       image.onload = null
-      canvas.removeEventListener('webglcontextlost', contextLost)
-      canvas.removeEventListener('webglcontextrestored', contextRestored)
       window.removeEventListener('pointermove', movePointer)
       window.removeEventListener('pointerleave', clearPointer)
       document.documentElement.removeEventListener('pointerleave', clearPointer)

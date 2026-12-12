@@ -123,17 +123,21 @@ function createParticles(image: PortraitImage, { width, height, navHeight }: Por
   const particles: Particle[] = []
   const faceY = top + portraitHeight * 0.43
   const reach = Math.min(width * 0.72, height * 0.76)
+  // Continue the cropped sleeve with nearby fabric, leaving room at the viewport edge.
+  const sleeveExtension = Math.min(0.115, Math.max(0, left - 8) / portraitWidth)
 
   for (let y = 0; y < rows; y++) {
     const portraitY = (y + 0.5) / rows
     const baseFade = 1 - smoothstep(0.88, 1, portraitY)
-    // The photographed jacket meets the left edge of the source. Feather only that edge.
-    const sleeve = smoothstep(0.43, 0.49, portraitY)
-    const sleeveFeather = 0.052 + 0.055 * smoothstep(0.51, 0.89, portraitY)
-    for (let x = 0; x < columns; x++) {
+    const shoulder = clamp((portraitY - 0.49) / 0.16, 0, 1)
+    const sleeveEdge = 0.10 * (1 - shoulder) ** 3
+      - sleeveExtension * (1 - (1 - shoulder) ** 2)
+      + 0.035 * smoothstep(0.67, 0.96, portraitY)
+    const firstColumn = Math.min(0, Math.floor(sleeveEdge * columns))
+    for (let x = firstColumn; x < columns; x++) {
       const px = x + 0.5 + (random() - 0.5) * 0.9
       const py = y + 0.5 + (random() - 0.5) * 0.9
-      const sx = Math.floor(px * resolution)
+      const sx = Math.floor(Math.abs(px) * resolution)
       const sy = Math.floor(py * resolution)
       const row = sy * sampleWidth
       const i = row + sx
@@ -142,7 +146,8 @@ function createParticles(image: PortraitImage, { width, height, navHeight }: Por
 
       const homeX = left + px * step
       const homeY = top + py * stepY
-      const fade = baseFade * alpha
+      const sleeveFade = portraitY > 0.47 ? smoothstep(sleeveEdge, sleeveEdge + 0.045, px / columns) : 1
+      const fade = baseFade * alpha * sleeveFade
 
       // Evaluate local contrast over one particle spacing.
       const above = Math.max(0, sy - resolution) * sampleWidth
@@ -173,9 +178,9 @@ function createParticles(image: PortraitImage, { width, height, navHeight }: Por
       const direction = Math.atan2(homeY - faceY, homeX - width / 2) + (drift() - 0.5) * 1.12
       const travel = reach * (0.28 + 0.65 * drift())
       const delay = drift() * 0.065
-      const sleeveTone = 1 - sleeve * (1 - smoothstep(0.006, sleeveFeather, (x + 0.5) / columns))
-      const tone = Math.round(intensity * sleeveTone * (toneCount - 1))
-      const size = Math.round(clamp(light ** 1.3 + edge * 0.13, 0, 1) * (radiusCount - 1))
+      // Keep the zipper highlights on the photographed side of the seam.
+      const tone = Math.round((x < 0 ? Math.min(intensity, 0.23) : intensity) * (toneCount - 1))
+      const size = x < 0 ? 0 : Math.round(clamp(light ** 1.3 + edge * 0.13, 0, 1) * (radiusCount - 1))
       particles.push({
         homeX,
         homeY,

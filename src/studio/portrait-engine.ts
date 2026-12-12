@@ -95,16 +95,16 @@ function samplePortrait(image: PortraitImage, columns: number, rows: number, mak
 
 function createParticles(image: PortraitImage, { width, height, navHeight }: PortraitLayout, animateEntry: boolean, makeSample: MakeSample) {
   const safeTop = navHeight + 12
-  const floor = height - Math.max(86, height * 0.12)
+  const floor = height - clamp(height * 0.072, 44, 72)
   const aspect = image.width / image.height
-  const gutter = clamp(width * 0.035, 10, 40)
+  const gutter = clamp(width * 0.026, 9, 40)
   const portraitWidth = Math.min(width - 2 * gutter, (floor - safeTop) * aspect, 720)
   if (portraitWidth <= 0) return []
 
   const portraitHeight = portraitWidth / aspect
-  const top = safeTop + Math.min(34, (floor - safeTop - portraitHeight) * 0.43)
+  const top = safeTop + Math.min(24, (floor - safeTop - portraitHeight) * 0.43)
   const left = (width - portraitWidth) / 2
-  const columns = Math.round(clamp(portraitWidth / 2.38, 80, 258))
+  const columns = Math.round(clamp(portraitWidth / 2.24, 80, 258))
   const rows = Math.round(columns / aspect)
   const step = portraitWidth / columns
   const stepY = portraitHeight / rows
@@ -146,7 +146,8 @@ function createParticles(image: PortraitImage, { width, height, navHeight }: Por
       const gy = lb + 2 * cb + rb - lt - 2 * ct - rt
       const edge = Math.min(1, Math.hypot(gx, gy) / 1.8)
       const detail = clamp(matte[i] - (ct + cb + lm + rm) / 4, -0.09, 0.09)
-      const level = Math.max(0, (luma[i] + 0.7 * detail - black) / (white - black))
+      const detailStrength = 0.7 + 0.43 * smoothstep(0.65, 1, alpha)
+      const level = Math.max(0, (luma[i] + detailStrength * detail - black) / (white - black))
       const contrast = (level + smoothstep(0, 1, level)) / 2
       const inGlasses = x > columns * 0.25 && x < columns * 0.73 && y > rows * 0.30 && y < rows * 0.44
       const light = inGlasses && contrast > 0.88

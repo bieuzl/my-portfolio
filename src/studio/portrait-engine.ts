@@ -3,6 +3,7 @@ export interface PortraitLayout {
   height: number
   dpr: number
   navHeight: number
+  fallback: boolean
 }
 
 export interface PortraitPointer {
@@ -13,27 +14,10 @@ export interface PortraitPointer {
 type PortraitImage = ImageBitmap | HTMLImageElement
 type MakeSample = (width: number, height: number) => CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null
 
-const toneCount = 48
-const radiusCount = 9
-
-interface Particle {
-  homeX: number
-  homeY: number
-  x: number
-  y: number
-  vx: number
-  vy: number
-  tone: number
-  size: number
-  scatterX: number
-  scatterY: number
-  delay: number
-  inverseDuration: number
-  fadeStart: number
-  sizeShift: number
-  drawTone: number
-  drawSize: number
-}
+// Two positions, a scatter vector, three appearance values and three timings.
+export const particleStride = 12
+export const entryDuration = 1.85
+export const entryEnd = entryDuration + 0.45
 
 function seededRandom(seed: number) {
   return () => {
@@ -42,279 +26,195 @@ function seededRandom(seed: number) {
   }
 }
 
-function clamp(value: number, min: number, max: number) {
+export function clamp(value: number, min = 0, max = 1) {
   return Math.min(max, Math.max(min, value))
 }
 
-function smoothstep(edge0: number, edge1: number, value: number) {
-  const t = clamp((value - edge0) / (edge1 - edge0), 0, 1)
+export function smoothstep(edge0: number, edge1: number, value: number) {
+  const t = clamp((value - edge0) / (edge1 - edge0))
   return t * t * (3 - 2 * t)
 }
 
-function samplePortrait(image: PortraitImage, columns: number, rows: number, makeSample: MakeSample) {
-  const context = makeSample(columns, rows)
-  if (!context) return null
-
-  context.imageSmoothingQuality = 'high'
-  context.drawImage(image, 0, 0, columns, rows)
-  const { data } = context.getImageData(0, 0, columns, rows)
-  const luma = new Float32Array(columns * rows)
-  const matte = new Float32Array(luma.length)
-  const histogram = new Uint32Array(256)
-  let count = 0
-
-  for (let i = 0; i < luma.length; i++) {
-    const offset = i * 4
-    const alpha = data[offset + 3]
-    const light = data[offset] * 0.2126 + data[offset + 1] * 0.7152 + data[offset + 2] * 0.0722
-    luma[i] = light / 255
-    matte[i] = luma[i] * alpha / 255
-    if (alpha < 128) continue
-    histogram[Math.round(light)]++
-    count++
-  }
-
-  const percentile = (fraction: number) => {
-    let seen = 0
-    for (let level = 0; level < histogram.length; level++) {
-      seen += histogram[level]
-      if (seen >= count * fraction) return level / 255
-    }
-    return 1
-  }
-
-  const black = percentile(0.025)
-  const white = Math.max(black + 0.05, percentile(0.997))
-  return { data, luma, matte, black, white }
+export function scatterAmount(scroll: number, delay: number) {
+  const t = Math.max(0, scroll - delay) / (1 - delay)
+  return t * (0.62 + 0.38 * t)
 }
 
-function createParticles(image: PortraitImage, { width, height, navHeight }: PortraitLayout, converge: boolean, makeSample: MakeSample) {
+export function samplePortrait(image: PortraitImage, layout: PortraitLayout, makeSample: MakeSample) {
+  const { width, height, navHeight, fallback } = layout
   const safeTop = navHeight + 12
   const floor = height - Math.max(86, height * 0.12)
   const aspect = image.width / image.height
   const portraitWidth = Math.min(width * 1.21, (floor - safeTop) * aspect, 720)
-  if (portraitWidth <= 0) return []
+  if (portraitWidth <= 0) return new Float32Array()
 
   const portraitHeight = portraitWidth / aspect
   const top = safeTop + (floor - safeTop - portraitHeight) * 0.43
   const left = (width - portraitWidth) / 2
-  const columns = Math.round(clamp(portraitWidth / 2.38, 80, 258))
-  const rows = Math.round(columns / aspect)
-  const step = portraitWidth / columns
-  const sample = samplePortrait(image, columns, rows, makeSample)
-  if (!sample) return []
-
-  const { data, luma, matte, black, white } = sample
-  const random = seededRandom(76139)
-  const scatter = seededRandom(19071)
-  const drift = seededRandom(42861)
-  const particles: Particle[] = []
-  const edgeFade = Math.min(48, width * 0.12)
   const faceY = top + portraitHeight * 0.43
   const reach = Math.min(width * 0.72, height * 0.76)
+  const target = width < 640 ? (fallback ? 7500 : 18000) : (fallback ? 12500 : 40000)
+  const visibleFraction = Math.min(1, width / portraitWidth)
+
+  function readGrid(columns: number) {
+    const rows = Math.round(columns / aspect)
+    const context = makeSample(columns, rows)
+    if (!context) return null
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(image, 0, 0, columns, rows)
+    const { data } = context.getImageData(0, 0, columns, rows)
+    const gray = new Float32Array(columns * rows)
+    let count = 0
+
+    for (let i = 0; i < gray.length; i++) {
+      const offset = i * 4
+      const red = data[offset]
+      const green = data[offset + 1]
+      const blue = data[offset + 2]
+      const alpha = data[offset + 3]
+      if (alpha < 25 || (alpha < 245 && green > Math.max(red, blue) + 14)) continue
+      gray[i] = (red * 0.2126 + green * 0.7152 + blue * 0.0722) / 255
+      const x = left + (i % columns + 0.5) * portraitWidth / columns
+      if (x > 2 && x < width - 2) count++
+    }
+    return { rows, columns, data, gray, count }
+  }
+
+  const estimate = Math.round(Math.sqrt(target * aspect / (0.68 * visibleFraction)))
+  const probe = readGrid(estimate)
+  if (!probe?.count) return new Float32Array()
+  const corrected = Math.round(estimate * Math.sqrt(target / probe.count))
+  const { columns, rows, data, gray } = Math.abs(corrected - estimate) < 4 ? probe : readGrid(corrected) ?? probe
+  const step = portraitWidth / columns
+  const random = seededRandom(76139)
+  const values = new Float32Array(columns * rows * particleStride)
+  const edgeFade = Math.min(48, width * 0.12)
+  const launchRadius = Math.min(width, height)
+  let offset = 0
 
   for (let y = 1; y < rows - 1; y++) {
     const baseFade = 1 - smoothstep(0.79, 1, y / rows)
+    const rowOffset = y % 2 ? 0.25 : -0.25
     for (let x = 1; x < columns - 1; x++) {
       const i = y * columns + x
-      const alpha = data[i * 4 + 3] / 255
-      if (alpha < 0.08) continue
+      const alpha = data[i * 4 + 3]
+      const red = data[i * 4]
+      const green = data[i * 4 + 1]
+      const blue = data[i * 4 + 2]
+      if (alpha < 25 || (alpha < 245 && green > Math.max(red, blue) + 14)) continue
 
-      const homeX = left + (x + 0.5 + (random() - 0.5) * 0.26) * step
-      const homeY = top + (y + 0.5 + (random() - 0.5) * 0.26) * step
-      if (homeX < 0 || homeX > width) continue
-
-      const fade = baseFade * alpha * smoothstep(0, 0.09, Math.min(x, columns - 1 - x) / columns)
+      // A lightly jittered grid retains local features without random holes in the skin.
+      const homeX = left + (x + 0.5 + rowOffset + (random() - 0.5) * 0.28) * step
+      const homeY = top + (y + 0.5 + (random() - 0.5) * 0.28) * step
+      const opacity = baseFade * (alpha / 255) * smoothstep(0, 0.09, Math.min(x, columns - 1 - x) / columns)
         * smoothstep(2, edgeFade, Math.min(homeX, width - homeX))
+      if (opacity < 0.013) continue
 
-      // Sobel on premultiplied luminance keeps the cutout and the features in the same gradient.
-      const lt = matte[i - columns - 1], ct = matte[i - columns], rt = matte[i - columns + 1]
-      const lm = matte[i - 1], rm = matte[i + 1]
-      const lb = matte[i + columns - 1], cb = matte[i + columns], rb = matte[i + columns + 1]
-      const gx = rt + 2 * rm + rb - lt - 2 * lm - lb
-      const gy = lb + 2 * cb + rb - lt - 2 * ct - rt
-      const edge = Math.min(1, Math.hypot(gx, gy) / 1.8)
-      const detail = clamp(matte[i] - (ct + cb + lm + rm) / 4, -0.09, 0.09)
-      const level = Math.max(0, (luma[i] + 0.7 * detail - black) / (white - black))
-      const contrast = (level + smoothstep(0, 1, level)) / 2
-      const light = contrast > 0.92 ? 0.92 + 0.08 * (1 - Math.exp(-(contrast - 0.92) / 0.075)) : contrast
-      const intensity = clamp(0.135 + light * 0.865 + edge * (1 - light) * 0.24, 0, 1)
-      if (random() > fade * Math.min(1, 0.42 + intensity * 0.55 + edge * 0.55)) continue
+      const original = gray[i]
+      const neighbors = (gray[i - 1] + gray[i + 1] + gray[i - columns] + gray[i + columns]) / 4
+      const detail = clamp(original - neighbors, -0.12, 0.12) * 0.32
+      const level = clamp((original + detail - 0.015) / 0.77) ** 1.15
+      const light = level > 0.82 ? 0.82 + 0.075 * (1 - Math.exp(-(level - 0.82) / 0.09)) : level
+      const shadowLift = 0.08 * (1 - smoothstep(0.1, 0.38, light))
+      const luma = alpha > 180 ? Math.max(light + shadowLift, 0.13) : light
 
-      const angle = scatter() * Math.PI * 2
-      const distance = Math.min(width, height) * (0.07 + scatter() * 0.26)
-      const direction = Math.atan2(homeY - faceY, homeX - width / 2) + (drift() - 0.5) * 1.12
-      const travel = reach * (0.28 + 0.65 * drift())
-      const delay = drift() * 0.065
-      const tone = Math.round(intensity * (toneCount - 1))
-      const size = Math.round(clamp(light ** 1.3 + edge * 0.13, 0, 1) * (radiusCount - 1))
-      particles.push({
-        homeX,
-        homeY,
-        x: converge ? homeX + Math.cos(angle) * distance : homeX,
-        y: converge ? homeY + Math.sin(angle) * distance : homeY,
-        vx: 0,
-        vy: 0,
-        tone,
-        size,
-        scatterX: Math.cos(direction) * travel,
-        scatterY: Math.sin(direction) * travel - reach * 0.1,
-        delay,
-        inverseDuration: 1 / (1 - delay),
-        fadeStart: 0.79 - 0.21 * travel / reach + drift() * 0.04,
-        sizeShift: (drift() - 0.68) * 3,
-        drawTone: tone,
-        drawSize: size,
-      })
+      const angle = random() * Math.PI * 2
+      const distance = launchRadius * (0.14 + random() * 0.44)
+      const direction = Math.atan2(homeY - faceY, homeX - width / 2) + (random() - 0.5) * 1.12
+      const travel = reach * (0.28 + 0.65 * random())
+      const faceDistance = Math.hypot((homeX - width / 2) / portraitWidth, (homeY - faceY) / portraitHeight)
+      const entryDelay = clamp(faceDistance * 1.05 + (random() - 0.5) * 0.21, 0, 0.45)
+      const scrollDelay = random() * 0.065
+      const fadeStart = 0.79 - 0.21 * travel / reach + random() * 0.04
+
+      values[offset++] = homeX
+      values[offset++] = homeY
+      values[offset++] = homeX + Math.cos(angle) * distance
+      values[offset++] = homeY + Math.sin(angle) * distance
+      values[offset++] = Math.cos(direction) * travel
+      values[offset++] = Math.sin(direction) * travel - reach * 0.1
+      values[offset++] = luma
+      values[offset++] = opacity
+      values[offset++] = clamp(2.08 + 0.18 * light + (random() - 0.5) * 0.14, 1.2, 2.2)
+      values[offset++] = entryDelay
+      values[offset++] = scrollDelay
+      values[offset++] = fadeStart
     }
   }
 
-  return particles
+  return values.slice(0, offset)
 }
 
-function createSprites(dpr: number) {
-  const padding = Math.ceil(1.55 * dpr + 0.5)
-  const width = padding * 2 + 1
-  const pixels: Uint32Array[] = []
-
-  for (let size = 0; size < radiusCount; size++) {
-    const radius = (0.75 + 0.8 * size / (radiusCount - 1)) * dpr
-    const coverage = new Float32Array(width * width)
-    for (let y = -padding; y <= padding; y++) {
-      for (let x = -padding; x <= padding; x++) {
-        coverage[(y + padding) * width + x + padding] = clamp(radius + 0.5 - Math.hypot(x, y), 0, 1)
-      }
-    }
-
-    for (let tone = 0; tone < toneCount; tone++) {
-      const gray = tone * 255 / (toneCount - 1)
-      pixels.push(Uint32Array.from(coverage, opacity => {
-        const alpha = Math.round(opacity * gray)
-        return alpha ? (alpha << 24) | 0x00ffffff : 0
-      }))
-    }
-  }
-
-  return { padding, width, pixels }
-}
-
-export function createPortraitScene(image: PortraitImage, layout: PortraitLayout, converge: boolean, makeSample: MakeSample) {
-  const { width, height, dpr } = layout
-  const buffer = new ImageData(Math.round(width * dpr), Math.round(height * dpr))
-  const scaleX = buffer.width / width
-  const scaleY = buffer.height / height
-  const pixels = new Uint32Array(buffer.data.buffer)
-  const particles = createParticles(image, layout, converge, makeSample)
-  const sprites = createSprites(dpr)
-  let moving = converge
-  let firstFrame = true
+export function createPortraitMotion(particles: Float32Array, width: number) {
+  const offsets = new Float32Array(particles.length / particleStride * 2)
+  const velocities = new Float32Array(offsets.length)
+  const radius = clamp(width * 0.13, 44, 154)
+  let scroll = 0
+  let velocity = 0
   let lastTime = 0
-  let lastProgress = 0
+  let displacing = false
 
-  function step(time: number, pointer: PortraitPointer | null, scrollProgress: number) {
-    const scrollChanged = scrollProgress !== lastProgress
-    lastProgress = scrollProgress
-    const mouseStrength = 1 - smoothstep(0.12, 0.5, scrollProgress)
-    if (!firstFrame && !moving && !(pointer && mouseStrength) && !scrollChanged) {
-      lastTime = 0
-      return
-    }
-
-    const mouseX = pointer?.x ?? -Infinity
-    const mouseY = pointer?.y ?? -Infinity
-    const radius = clamp(width * 0.13, 44, 154)
+  function step(time: number, target: number, pointer: PortraitPointer | null) {
     const dt = lastTime ? clamp((time - lastTime) / (1000 / 60), 0.25, 1.5) : 1
     lastTime = time
     const damping = 0.81 ** dt
-    let left = width
-    let right = 0
-    let top = height
-    let bottom = 0
-    moving = false
-
-    for (const particle of particles) {
-      const { x, y, homeX, homeY } = particle
-      const progress = Math.max(0, scrollProgress - particle.delay) * particle.inverseDuration
-      const spread = progress * (0.62 + 0.38 * progress)
-      const targetX = homeX + particle.scatterX * spread
-      const targetY = homeY + particle.scatterY * spread
-      const dx = x - mouseX
-      const dy = y - mouseY
-      const repelling = mouseStrength > 0 && dx * dx + dy * dy < radius * radius
-      if (!firstFrame && !scrollChanged && !repelling && x === targetX && y === targetY && !particle.vx && !particle.vy) continue
-
-      if (scrollChanged) {
-        const opacity = (1 - 0.24 * spread) * (1 - smoothstep(particle.fadeStart, 1, scrollProgress))
-        particle.drawTone = Math.round(particle.tone * opacity)
-        particle.drawSize = clamp(Math.round(particle.size + spread * particle.sizeShift), 0, radiusCount - 1)
+    const priorScroll = scroll
+    if (scroll !== target || velocity) {
+      velocity = (velocity + (target - scroll) * 0.045 * dt) * damping
+      scroll += velocity * dt
+      if (Math.abs(target - scroll) + Math.abs(velocity) < 0.0002) {
+        scroll = target
+        velocity = 0
       }
-
-      let ax = (targetX - x) * 0.045
-      let ay = (targetY - y) * 0.045
-      if (repelling) {
-        const distance = Math.hypot(dx, dy)
-        const force = mouseStrength * radius * 0.036 * (1 - distance / radius) ** 2
-        ax += distance ? dx / distance * force : force
-        ay += distance ? dy / distance * force : 0
-      }
-
-      particle.vx = (particle.vx + ax * dt) * damping
-      particle.vy = (particle.vy + ay * dt) * damping
-      particle.x += particle.vx * dt
-      particle.y += particle.vy * dt
-
-      if (!repelling && Math.abs(targetX - particle.x) + Math.abs(targetY - particle.y)
-          + Math.abs(particle.vx) + Math.abs(particle.vy) < 0.08) {
-        particle.x = targetX
-        particle.y = targetY
-        particle.vx = 0
-        particle.vy = 0
-      } else {
-        moving = true
-      }
-
-      left = Math.min(left, x, particle.x)
-      right = Math.max(right, x, particle.x)
-      top = Math.min(top, y, particle.y)
-      bottom = Math.max(bottom, y, particle.y)
     }
 
-    firstFrame = false
-    if (left > right || top > bottom) return
+    const easedScroll = clamp(scroll)
+    const strength = 1 - smoothstep(0.12, 0.5, easedScroll)
+    let offsetsChanged = false
+    if (displacing || (pointer && strength)) {
+      displacing = false
 
-    // Rebuild only the affected rectangle. Keeping the same blend for every dot
-    // makes a partial redraw identical to a full portrait at the same positions.
-    const { padding, width: spriteWidth, pixels: stamps } = sprites
-    const stride = buffer.width
-    const x0 = Math.max(0, Math.floor(left * scaleX) - padding - 1)
-    const y0 = Math.max(0, Math.floor(top * scaleY) - padding - 1)
-    const x1 = Math.min(stride, Math.ceil(right * scaleX) + padding + 1)
-    const y1 = Math.min(buffer.height, Math.ceil(bottom * scaleY) + padding + 1)
-    if (x0 >= x1 || y0 >= y1) return
+      for (let i = 0, j = 0; i < particles.length; i += particleStride, j += 2) {
+        const x = offsets[j], y = offsets[j + 1]
+        let ax = -x * 0.045
+        let ay = -y * 0.045
+        let repelling = false
 
-    for (let y = y0; y < y1; y++) pixels.fill(0, y * stride + x0, y * stride + x1)
-
-    for (const { x, y, drawTone, drawSize } of particles) {
-      if (!drawTone) continue
-      const dotX = Math.floor(x * scaleX) - padding
-      const dotY = Math.floor(y * scaleY) - padding
-      if (dotX + spriteWidth <= x0 || dotX >= x1 || dotY + spriteWidth <= y0 || dotY >= y1) continue
-
-      const stamp = stamps[drawSize * toneCount + drawTone]
-      const startX = Math.max(x0, dotX)
-      const endX = Math.min(x1, dotX + spriteWidth)
-      const endY = Math.min(y1, dotY + spriteWidth)
-      for (let row = Math.max(y0, dotY); row < endY; row++) {
-        let source = (row - dotY) * spriteWidth + startX - dotX
-        let target = row * stride + startX
-        const end = row * stride + endX
-        for (; target < end; source++, target++) {
-          if (stamp[source] > pixels[target]) pixels[target] = stamp[source]
+        if (pointer && strength) {
+          const spread = scatterAmount(easedScroll, particles[i + 10])
+          const dx = particles[i] + particles[i + 4] * spread + x - pointer.x
+          const dy = particles[i + 1] + particles[i + 5] * spread + y - pointer.y
+          const distanceSquared = dx * dx + dy * dy
+          repelling = distanceSquared < radius * radius
+          if (repelling) {
+            const distance = Math.sqrt(distanceSquared)
+            const force = strength * radius * 0.036 * (1 - distance / radius) ** 2
+            ax += distance ? dx / distance * force : force
+            ay += distance ? dy / distance * force : 0
+          }
         }
+
+        if (!repelling && !x && !y && !velocities[j] && !velocities[j + 1]) continue
+        velocities[j] = (velocities[j] + ax * dt) * damping
+        velocities[j + 1] = (velocities[j + 1] + ay * dt) * damping
+        offsets[j] = x + velocities[j] * dt
+        offsets[j + 1] = y + velocities[j + 1] * dt
+
+        if (!repelling && Math.abs(offsets[j]) + Math.abs(offsets[j + 1])
+            + Math.abs(velocities[j]) + Math.abs(velocities[j + 1]) < 0.08) {
+          offsets[j] = 0
+          offsets[j + 1] = 0
+          velocities[j] = 0
+          velocities[j + 1] = 0
+        } else {
+          displacing = true
+        }
+        offsetsChanged ||= offsets[j] !== x || offsets[j + 1] !== y
       }
     }
-    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
+
+    return { scroll: easedScroll, changed: scroll !== priorScroll || offsetsChanged, offsetsChanged }
   }
 
-  return { buffer, count: particles.length, step }
+  return { offsets, step }
 }

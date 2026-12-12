@@ -22,9 +22,14 @@ for (const [width, height] of viewports) {
     await expect(page.locator('.hero-scroll')).toHaveText('Role para explorar')
     await expect(page.locator('.hero-portfolio')).toHaveCSS('font-family', /Inter Variable/)
     await expect(page.locator('.site-nav-links a')).toHaveText(['Home', 'Projetos', 'Trajetória', 'Sobre', 'Stack', 'Contato'])
-    await page.waitForTimeout(1550)
+    await page.waitForTimeout(2400)
     const portrait = await page.locator('canvas.portrait-canvas').evaluate((node: HTMLCanvasElement) => {
-      const data = node.getContext('2d')!.getImageData(0, 0, node.width, node.height).data
+      const readback = document.createElement('canvas')
+      readback.width = node.width
+      readback.height = node.height
+      const context = readback.getContext('2d')!
+      context.drawImage(node, 0, 0)
+      const data = context.getImageData(0, 0, node.width, node.height).data
       let top = node.height
       let left = node.width
       let right = 0

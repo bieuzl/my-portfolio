@@ -1,8 +1,8 @@
-import { useRef, type MutableRefObject } from 'react'
+import { useRef } from 'react'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
-import { ArrowDown, ArrowRight } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { PortraitParticles } from './PortraitParticles'
 import './hero.css'
 
@@ -11,7 +11,6 @@ gsap.registerPlugin(useGSAP, Flip)
 interface HeroProps {
   ready: boolean
   reduced: boolean
-  energy: MutableRefObject<number>
   reveal: () => void
   openDoors: () => void
 }
@@ -72,7 +71,7 @@ function launchLetter(
   timeline.to(glyph, { y: 0, duration: 0.27, ease: 'elastic.out(1, 0.32)' }, at + duration)
 }
 
-export function Hero({ ready, reduced, energy, reveal, openDoors }: HeroProps) {
+export function Hero({ ready, reduced, reveal, openDoors }: HeroProps) {
   const hero = useRef<HTMLElement>(null)
 
   useGSAP((_, contextSafe) => {
@@ -224,9 +223,21 @@ export function Hero({ ready, reduced, energy, reveal, openDoors }: HeroProps) {
 
   const settled = ready || reduced
 
+  // Recuo em profundidade ligado à rolagem: o Hero se afasta enquanto as portas chegam.
+  useGSAP(() => {
+    if (!settled || reduced) return
+    gsap.timeline({
+      defaults: { ease: 'none' },
+      scrollTrigger: { id: 'hero-recede', trigger: hero.current, start: 'top top', end: 'bottom top', scrub: true },
+    })
+      .to('.hero-type', { scale: 0.84, yPercent: -16, opacity: 0, transformOrigin: '50% 0%' }, 0)
+      .to('.portrait-canvas', { scale: 0.9, yPercent: -6, opacity: 0.2, transformOrigin: '50% 40%' }, 0)
+      .to('.hero-scroll', { opacity: 0, duration: 0.25 }, 0)
+  }, { scope: hero, dependencies: [settled, reduced], revertOnUpdate: true })
+
   return (
     <section id="home" ref={hero} className="portfolio-hero" data-ready={settled} aria-labelledby="hero-title" tabIndex={-1}>
-      <PortraitParticles energy={energy} visible={settled} reduced={reduced} />
+      <PortraitParticles visible={settled} />
 
       {!settled && (
         <div className="hero-impact" aria-hidden="true">
@@ -238,7 +249,7 @@ export function Hero({ ready, reduced, energy, reveal, openDoors }: HeroProps) {
 
       <div className="hero-type">
         <div className="hero-copy">
-          <h1 id="hero-title" className="hero-portfolio" aria-label="Portfolio">
+          <h1 id="hero-title" className="hero-portfolio" aria-label="Portfólio">
             {title.map((letter, index) => (
               <span className="hero-slot" key={index} aria-hidden="true"><span className="hero-glyph">{letter}</span></span>
             ))}
@@ -247,12 +258,17 @@ export function Hero({ ready, reduced, energy, reveal, openDoors }: HeroProps) {
         </div>
       </div>
 
-      <button className={settled ? 'hero-scroll' : 'hero-skip'} type="button" onClick={settled ? openDoors : reveal}>
-        <span>{settled ? 'Scroll to explore' : 'Pular introdução'}</span>
-        {settled
-          ? <ArrowDown size={16} strokeWidth={1.5} aria-hidden="true" />
-          : <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />}
-      </button>
+      {settled ? (
+        <button className="hero-scroll" type="button" onClick={openDoors} aria-label="Role para explorar os projetos">
+          <span className="hero-scroll-label">Role para explorar</span>
+          <span className="hero-scroll-line" aria-hidden="true"><i /></span>
+        </button>
+      ) : (
+        <button className="hero-skip" type="button" onClick={reveal}>
+          <span>Pular introdução</span>
+          <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      )}
     </section>
   )
 }

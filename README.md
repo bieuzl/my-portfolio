@@ -1,6 +1,6 @@
 # Gabriel de França Castro — Portfólio
 
-Portfólio de Gabriel de França Castro. A abertura tipográfica e o retrato em partículas levam às portas de Ayllu, Ayni CRM, Financer AI e Sabor Local. O percurso continua pela trajetória profissional, formação, competências técnicas e contato.
+Portfólio de Gabriel de França Castro. A abertura tipográfica e o retrato em partículas levam às portas de Ayllu, Ayni CRM, Financer AI e Sabor Local. O percurso continua pela linha do tempo, pelo manifesto e pelo perfil de Gabriel, pelas camadas de arquitetura e pelo contato.
 
 ## Rodar localmente
 
@@ -12,13 +12,13 @@ npm test
 npm run build
 ```
 
-React, TypeScript, Vite, Tailwind e CSS 3D estruturam a interface. GSAP, Flip, ScrollTrigger e Lenis coordenam a abertura, a câmera e a rolagem. A trajetória usa um rail horizontal com pin em telas amplas e um fluxo vertical em telas menores ou com movimento reduzido.
+React, TypeScript, Vite, Tailwind e CSS 3D estruturam a interface. GSAP, Flip, ScrollTrigger e Lenis coordenam a abertura, a câmera e a rolagem. A linha do tempo reúne trajetória profissional e formação em um fluxo vertical, com destaque sincronizado ao scroll.
 
 ## Conteúdo e mídia
 
 - **Projetos** em `src/studio/content.ts`. O Ayni CRM tem repositório privado e está disponível para demonstração técnica. Experiência, formação, competências e contatos ficam em `src/studio/profile.ts`.
-- **Retrato** em `src/assets/gabriel.jpg`. O Canvas 2D e o favicon usam o mesmo JPEG otimizado.
-- **Prévias** em `public/previews/`, com capturas do Ayllu e do Sabor Local e um mockup do Financer AI. Os demais cards apresentam diagramas dos fluxos documentados.
+- **Retratos** em `src/assets/gabriel-particles.png` para o Canvas 2D da Home e `src/assets/gabriel.jpg` para a seção Sobre.
+- **Prévias** em `public/previews/`, com capturas em preto e branco do Ayllu e do Sabor Local. As demais salas apresentam diagramas dos fluxos documentados.
 
 ## Contato
 

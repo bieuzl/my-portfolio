@@ -1,0 +1,9 @@
+Earth Day Map, Earth Night Map, Earth Clouds, Earth Normal Map,
+and Earth Specular Map by Solar System Scope (based on NASA data).
+https://www.solarsystemscope.com/textures/
+
+Licensed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+
+Adaptations for this portfolio include WebP compression, grayscale
+conversion for the color and mask maps, and monochrome rendering.

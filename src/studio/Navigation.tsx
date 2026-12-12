@@ -38,7 +38,6 @@ export function Navigation({ projectOpen, transitioning, go }: NavigationProps) 
       }
     }
 
-    // The experience ID stays on its wrapper while ScrollTrigger pins a child.
     ScrollTrigger.create({ start: 0, end: 'max', onUpdate: updateSection, onRefresh: updateSection })
     updateSection()
   }, { scope: header })

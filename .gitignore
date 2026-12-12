@@ -27,3 +27,7 @@ dist-ssr
 referencia*.png
 your.jpeg
 
+
+# Evidências locais do Playwright
+test-results/
+playwright-report/

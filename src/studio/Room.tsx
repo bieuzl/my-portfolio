@@ -1,220 +1,179 @@
 import { useGSAP } from '@gsap/react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import Lenis from 'lenis'
-import { ArrowLeft, ArrowRight, ArrowUpRight, Building2, CircuitBoard, Database, Layers3, LockKeyhole, MessageSquare, Server, ShoppingBag, Smartphone } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, ArrowUpRight, LockKeyhole } from 'lucide-react'
+import { useLayoutEffect, useRef } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 import { doors } from './content'
-import type { CaseCard } from './content'
+import type { Chapter, Door } from './content'
 import type { DoorId } from './journey'
-
-const icons = {
-  agent: CircuitBoard, message: MessageSquare, crm: Layers3, server: Server,
-  database: Database, mobile: Smartphone, city: Building2, cart: ShoppingBag,
-}
+import { Spotlight } from './motion'
+import { RoomVisual } from './RoomVisuals'
+import { useSpotlight } from './useSpotlight'
+import './room.css'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
-function Preview({ card }: { card: CaseCard }) {
-  const [device, label] = [card.preview.device, card.preview.label]
-  const [failed, setFailed] = useState(false)
-  const image = failed ? undefined : card.preview.image
-  const Icon = icons[card.icon]
-  return (
-    <figure className="case-visual" data-device={device} data-image={Boolean(image)}>
-      <div className="device">
-        {image ? (
-          <img
-            className="device-image"
-            src={`${import.meta.env.BASE_URL}previews/${image.src}`}
-            width={image.width}
-            height={image.height}
-            loading="lazy"
-            decoding="async"
-            alt={image.alt}
-            onError={() => setFailed(true)}
-          />
-        ) : (
-          <>
-            <div className="device-bar" aria-hidden="true"><i /><i /><i /></div>
-            <div className="device-screen">
-              <div className="device-title"><Icon size={19} strokeWidth={1.5} aria-hidden="true" /><span>{label}</span></div>
-              <ol>
-                {card.preview.steps.map((step) => (
-                  <li key={step}><span>{step}</span><ArrowRight size={13} aria-hidden="true" /></li>
-                ))}
-              </ol>
-            </div>
-          </>
-        )}
-      </div>
-      <figcaption className="preview-caption">{image?.caption ?? 'Diagrama do fluxo documentado'}</figcaption>
-    </figure>
-  )
-}
-
 interface RoomProps {
-  door: DoorId
+  door?: DoorId
   room: RefObject<HTMLDivElement | null>
   accessible: boolean
+  leaving: boolean
   reduced: boolean
   back: () => void
 }
 
-export function Room({ door, room, accessible, reduced, back }: RoomProps) {
-  const content = doors.find((item) => item.id === door)!
+export function Room({ door, room, accessible, leaving, reduced, back }: RoomProps) {
+  const content = doors.find((item) => item.id === door)
   const viewport = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
 
-  useEffect(() => {
-    const wrapper = viewport.current
-    if (!wrapper || reduced || !accessible) return
-    const lenis = new Lenis({ wrapper, content: wrapper.firstElementChild as HTMLElement, eventsTarget: wrapper })
-    const update = lenis.on('scroll', ScrollTrigger.update)
-    const tick = (seconds: number) => lenis.raf(seconds * 1000)
-    gsap.ticker.add(tick)
-    return () => {
-      gsap.ticker.remove(tick)
-      update()
-      lenis.destroy()
-    }
-  }, [accessible, reduced])
+  useLayoutEffect(() => {
+    if (viewport.current) viewport.current.scrollTop = 0
+  }, [door])
 
-  useEffect(() => {
-    if (accessible) title.current?.focus({ preventScroll: true })
+  useLayoutEffect(() => {
+    if (!accessible || !viewport.current) return
+    viewport.current.scrollTop = 0
+    title.current?.focus({ preventScroll: true })
   }, [accessible])
+
+  return (
+    <div ref={room} className="room" data-room={door} inert={!accessible} aria-hidden={!accessible} role="region"
+      aria-labelledby={content ? 'room-title' : undefined}
+    >
+      {content && (
+        <div className="room-bar">
+          <div className="room-bar-inner">
+            <button className="room-back" type="button" onClick={back}>
+              <ArrowLeft size={16} aria-hidden="true" /> Voltar às portas
+            </button>
+            <p className="room-count" aria-label={`Projeto ${Number(content.index)} de 4`}>
+              <b>{content.index}</b> / 04
+            </p>
+            {content.link ? (
+              <a className="room-link" href={content.link.href} target="_blank" rel="noreferrer">
+                {content.link.label} <ArrowUpRight size={15} aria-hidden="true" />
+              </a>
+            ) : (
+              <span className="room-private"><LockKeyhole size={13} aria-hidden="true" /> Repositório privado · Demonstração técnica</span>
+            )}
+          </div>
+        </div>
+      )}
+      {/* O ScrollTrigger mantém um cache do scroller. A mesma instância atende às quatro salas. */}
+      <div className="room-viewport" ref={viewport} data-lenis-prevent>
+        {content && (
+          <div className="room-content" key={content.id}>
+            <header className="room-hero room-width">
+              <p className="eyebrow">Estudo de caso</p>
+              <h1 ref={title} id="room-title" className="room-title" tabIndex={-1}>{content.title}</h1>
+              <p className="room-positioning">{content.subtitle}</p>
+              <div className="room-hero-grid">
+                <p className="room-summary">{content.summary}</p>
+                <dl className="room-meta">
+                  <div><dt>Papel</dt><dd>{content.role}</dd></div>
+                  <div><dt>Período</dt><dd>{content.period}</dd></div>
+                  <div><dt>Equipe</dt><dd>{content.team}</dd></div>
+                  <div><dt>Status</dt><dd>{content.stage}</dd></div>
+                  <div className="room-meta-stack"><dt>Tecnologias principais</dt><dd>{content.mainStack.join(' · ')}</dd></div>
+                </dl>
+              </div>
+            </header>
+            <ChapterStack door={content} viewport={viewport} animate={(accessible || leaving) && !reduced} />
+            <footer className="room-end room-width">
+              <button className="room-back room-back-large" type="button" onClick={back}>
+                <ArrowLeft size={18} aria-hidden="true" /> Voltar às portas
+              </button>
+            </footer>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ChapterStack({ door, viewport, animate }: { door: Door; viewport: RefObject<HTMLDivElement | null>; animate: boolean }) {
+  const stack = useRef<HTMLDivElement>(null)
 
   useGSAP(() => {
     const scroller = viewport.current
-    if (!scroller || reduced) return
-    const deck = scroller.querySelector<HTMLElement>('.case-deck')
-    if (!deck) return
+    const track = stack.current
+    if (!scroller || !track || !animate) return
 
-    const media = gsap.matchMedia()
-    media.add('(min-height: 620px) and (min-width: 701px), (min-height: 760px) and (min-width: 361px)', () => {
-      const markers = Array.from(deck.querySelectorAll('[data-card-start]'))
-      const cards = Array.from(deck.querySelectorAll<HTMLElement>('[data-case-card]'))
-      let previousLayout = ''
-      let previousFit = ''
-      let animation: gsap.Context | undefined
+    const cards = [...track.querySelectorAll<HTMLElement>('.case-chapter')]
+    const surfaces = [...track.querySelectorAll<HTMLElement>('.case-surface')]
+    const markers = [...track.querySelectorAll<HTMLElement>('.case-marker')]
+    const updateSizes = () => {
+      track.style.setProperty('--case-viewport-height', `${scroller.clientHeight}px`)
+      cards.forEach((card, index) => {
+        card.style.setProperty('--case-height', `${surfaces[index].offsetHeight}px`)
+      })
+    }
 
-      const updateStack = () => {
-        const height = scroller.clientHeight
-        const sizes = cards.map((card) => card.offsetHeight)
-        const layout = [scroller.clientWidth, height, ...sizes].join(',')
-        if (layout === previousLayout) return
+    updateSizes()
+    // Os marcadores mantêm as posições naturais das cartas durante o refresh.
+    const tweens = surfaces.slice(0, -1).map((surface, index) => gsap.to(surface, {
+      keyframes: [
+        { scale: 0.96, y: -4, opacity: 0.90, duration: 0.4 },
+        { scale: 0.92, y: -10, opacity: 0.72, duration: 0.6 },
+      ],
+      ease: 'none',
+      scrollTrigger: {
+        id: `case-${door.id}-${index + 1}`,
+        trigger: markers[index + 1],
+        scroller,
+        start: 'top 88%',
+        end: 'top 18%',
+        scrub: 0.28,
+      },
+    }))
 
-        const styles = getComputedStyle(deck)
-        const nav = Number.parseFloat(styles.getPropertyValue('--nav-height'))
-        const start = Number.parseFloat(styles.getPropertyValue('--case-top'))
-        const step = Number.parseFloat(styles.getPropertyValue('--case-offset'))
-        const dock = Number.parseFloat(styles.getPropertyValue('--room-dock'))
-        const fits = sizes.map((size, index) => size + nav + start + index * step + dock <= height)
-        const fit = fits.join(',')
-
-        if (fit !== previousFit) {
-          animation?.revert()
-          deck.dataset.stacked = String(fits.some(Boolean))
-          cards.forEach((card, index) => { card.dataset.stackable = String(fits[index]) })
-          animation = gsap.context(() => {
-            cards.slice(0, -1).forEach((card, index) => {
-              if (!fits[index]) return
-              gsap.timeline({
-                defaults: { ease: 'none' },
-                scrollTrigger: {
-                  scroller, trigger: markers[index + 1], start: 'top 86%', end: 'top 19%',
-                  scrub: true,
-                },
-              })
-                .to(card.querySelector('.case-surface'), { scale: 0.94 }, 0)
-                .to(card.querySelector('.case-dim'), { opacity: 0.34 }, 0)
-            })
-          }, deck)
-          previousFit = fit
-        }
-
-        if (previousLayout) ScrollTrigger.refresh(true)
-        previousLayout = layout
-      }
-
-      updateStack()
-      const observer = new ResizeObserver(updateStack)
-      observer.observe(scroller)
-      cards.forEach((card) => observer.observe(card))
-
-      return () => {
-        observer.disconnect()
-        animation?.revert()
-        delete deck.dataset.stacked
-        cards.forEach((card) => { delete card.dataset.stackable })
-      }
+    const observer = new ResizeObserver(() => {
+      updateSizes()
+      for (const tween of tweens) tween.scrollTrigger?.refresh()
     })
-    return () => media.revert()
-  }, { scope: viewport, dependencies: [door, reduced], revertOnUpdate: true })
+    observer.observe(scroller)
+    for (const surface of surfaces) observer.observe(surface)
+    return () => observer.disconnect()
+  }, { scope: stack, dependencies: [animate, door.id, viewport], revertOnUpdate: true })
 
   return (
-    <div ref={room} className="room" data-room={door} data-palette={door} inert={!accessible} aria-hidden={!accessible} role="region" aria-labelledby="room-title">
-      <div className="room-viewport" ref={viewport} data-lenis-prevent>
-        <div className="room-content">
-          <header className="room-intro">
-            <h1 id="room-title" ref={title} tabIndex={-1}>{content.title}</h1>
-            <p className="room-subtitle">{content.subtitle}</p>
-            <ul className="room-meta" aria-label="Atuação e período">
-              <li>{content.role}</li>
-              <li>{content.collaboration}</li>
-              <li>{content.period}</li>
-            </ul>
-            <p>{content.description}</p>
-            {content.links && (
-              <ul className="room-links" aria-label="Links do projeto">
-                {content.links.map(({ label, href }) => (
-                  <li key={href}>
-                    <a href={href} target="_blank" rel="noreferrer">
-                      {label} <ArrowUpRight size={15} aria-hidden="true" />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {content.privateRepo && (
-              <span className="room-private">
-                <LockKeyhole size={14} aria-hidden="true" /> Repositório privado · disponível para demonstração técnica
-              </span>
-            )}
-          </header>
-          <div className="case-deck">
-            {content.cards.map((card, index) => (
-              <div className="case-slot" key={card.id} style={{ '--card-index': index } as CSSProperties}>
-                <div className="case-start" data-card-start aria-hidden="true" />
-                <article className="case-card" data-case-card={card.id}>
-                  <div className="case-surface" data-reverse={index % 2 === 1}>
-                    <div className="case-copy">
-                      <h2>{card.title}</h2>
-                      <p className="case-subtitle">{card.subtitle}</p>
-                      <p className="case-description">{card.description}</p>
-                      <dl className="case-details">
-                        {card.details.map(({ title, description }) => (
-                          <div key={title}>
-                            <dt>{title}</dt>
-                            <dd>{description}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                      <ul className="case-stack" aria-label="Tecnologias">
-                        {card.stack.map((technology) => <li key={technology}>{technology}</li>)}
-                      </ul>
-                    </div>
-                    <Preview card={card} />
-                    <div className="case-dim" aria-hidden="true" />
-                  </div>
-                </article>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-      <button className="back-button" type="button" onClick={back}><ArrowLeft size={17} aria-hidden="true" /> Back to the doors</button>
+    <div ref={stack} className="case-chapters room-width" data-case-motion={animate}>
+      {door.chapters.map((chapter, index) => (
+        <ChapterCard key={chapter.id} chapter={chapter} door={door} index={index} />
+      ))}
     </div>
+  )
+}
+
+function ChapterCard({ chapter, door, index }: { chapter: Chapter; door: Door; index: number }) {
+  const spotlight = useSpotlight<HTMLDivElement>()
+  const id = `chapter-${chapter.id}`
+  return (
+    <>
+      <span className="case-marker" aria-hidden="true" />
+      <section className="case-chapter" style={{ '--case-order': index } as CSSProperties} aria-labelledby={id}>
+        <div ref={spotlight} className="case-surface spotlight-host">
+          <Spotlight />
+          <div className="case-copy">
+            <p className="case-kicker"><span>{String(index + 1).padStart(2, '0')} / 04</span>{chapter.label}</p>
+            <h2 id={id}>{chapter.title}</h2>
+            <p className="case-lead">{chapter.lead}</p>
+            <div className="case-notes">
+              <ul className="case-items">
+                {chapter.items.map((item) => <li key={item}>{item}</li>)}
+              </ul>
+              {chapter.source && (
+                <a className="case-source" href={chapter.source.href} target="_blank" rel="noreferrer">
+                  <span>{chapter.source.label}</span><ArrowUpRight size={14} aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          </div>
+          <div className="case-visual"><RoomVisual door={door} visual={chapter.visual} /></div>
+        </div>
+      </section>
+    </>
   )
 }

@@ -6,7 +6,7 @@ import { Gallery } from './studio/Gallery'
 import { Hero } from './studio/Hero'
 import { Navigation } from './studio/Navigation'
 import { Room } from './studio/Room'
-import { Contact, Education, Experience, Stack } from './studio/Sections'
+import { About, Contact, Experience, Stack } from './studio/Sections'
 import { initialJourney, journeyReducer } from './studio/journey'
 import type { DoorId } from './studio/journey'
 import { getStudioDestination, useStudioScroll } from './studio/scroll'
@@ -25,7 +25,6 @@ export default function App() {
   const corridor = useRef<HTMLElement>(null)
   const camera = useRef<HTMLDivElement>(null)
   const room = useRef<HTMLDivElement>(null)
-  const energy = useRef(0)
   const afterExit = useRef<Destination | undefined>(undefined)
   const fromRoom = useRef<DoorId | undefined>(undefined)
   const inRoom = phase === 'room'
@@ -94,7 +93,6 @@ export default function App() {
 
   useEffect(() => {
     if (!initialDestination) return
-    // Wait for the desktop pin spacer to participate in the initial layout.
     const frame = requestAnimationFrame(() => {
       ScrollTrigger.refresh()
       scrollTo(initialDestination, true)
@@ -103,19 +101,12 @@ export default function App() {
   }, [initialDestination, scrollTo])
 
   useGSAP(() => {
-    const hero = document.getElementById('home')
     const gallery = corridor.current
-    if (!hero || !gallery) return
+    if (!gallery) return
     ScrollTrigger.create({
       trigger: gallery, start: 'top 55%',
       onEnter: () => dispatch({ type: 'show-corridor' }),
       onLeaveBack: () => dispatch({ type: 'show-hero' }),
-    })
-    ScrollTrigger.create({
-      trigger: hero, start: 'top top', end: 'bottom top',
-      onUpdate: ({ progress }) => {
-        energy.current = Math.min(progress * 1.6, 1)
-      },
     })
   }, { scope: page })
 
@@ -171,25 +162,20 @@ export default function App() {
       {phase !== 'intro' && <Navigation projectOpen={Boolean(selectedDoor)} transitioning={transitioning} go={go} />}
       <div className="public-stage" inert={Boolean(selectedDoor)} aria-hidden={Boolean(selectedDoor)}>
         <main>
-          <Hero ready={phase !== 'intro'} reduced={reduced} energy={energy} reveal={reveal} openDoors={openDoors} />
+          <Hero ready={phase !== 'intro'} reduced={reduced} reveal={reveal} openDoors={openDoors} />
           <div inert={phase === 'intro'}>
             <Gallery
               corridor={corridor} camera={camera}
               activeDoor={selectedDoor} enter={enter} advance={advance}
             />
             <Experience />
-            <Education />
+            <About />
             <Stack />
             <Contact />
           </div>
         </main>
       </div>
-      {selectedDoor && (
-        <Room
-          key={selectedDoor} door={selectedDoor} accessible={inRoom} room={room} reduced={reduced}
-          back={back}
-        />
-      )}
+      <Room door={selectedDoor} accessible={inRoom} leaving={phase === 'leaving'} room={room} reduced={reduced} back={back} />
     </div>
   )
 }

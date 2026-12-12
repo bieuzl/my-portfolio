@@ -1,8 +1,25 @@
 import type { DoorId } from './journey'
 
-export type CardIcon = 'agent' | 'message' | 'crm' | 'server' | 'database' | 'mobile' | 'city' | 'cart'
+export interface VisualPoint {
+  label: string
+  detail: string
+}
 
-interface PreviewImage {
+export type ChapterVisual =
+  | { kind: 'facts' | 'flow' | 'agents'; points: readonly VisualPoint[] }
+  | { kind: 'queues' | 'captures' }
+
+export interface Chapter {
+  id: 'context' | 'architecture' | 'deliveries' | 'stage'
+  label: string
+  title: string
+  lead: string
+  items: readonly string[]
+  visual: ChapterVisual
+  source?: { label: string; href: string }
+}
+
+interface Capture {
   src: string
   alt: string
   width: number
@@ -10,244 +27,240 @@ interface PreviewImage {
   caption: string
 }
 
-export interface CaseCard {
-  id: string
-  icon: CardIcon
+export interface Door {
+  id: DoorId
+  index: string
   title: string
   subtitle: string
-  description: string
-  details: readonly { title: string; description: string }[]
-  stack: readonly string[]
-  preview: {
-    device: 'browser' | 'phone'
-    label: string
-    steps: readonly string[]
-    image?: PreviewImage
-  }
+  summary: string
+  role: string
+  period: string
+  team: string
+  stage: string
+  mainStack: readonly string[]
+  highlights: readonly string[]
+  link?: { label: string; href: string }
+  captures?: readonly Capture[]
+  chapters: readonly Chapter[]
 }
 
-interface Door {
-  id: DoorId
-  title: string
-  subtitle: string
-  role: string
-  collaboration: string
-  period: string
-  description: string
-  highlights: readonly string[]
-  cards: readonly CaseCard[]
-  links?: readonly { label: string; href: string }[]
-  privateRepo?: boolean
-}
+const ayllu = 'https://github.com/bieuzl/ayllu'
+const financer = 'https://github.com/EzequielMags/FinancerAI'
+const sabor = 'https://github.com/bieuzl/sabor-local'
+// Os detalhes de implementação apontam para as revisões públicas consultadas.
+const aylluFiles = ayllu + '/blob/331c0957de84162a3f5913532ad1d01f63590f26/'
+const financerFiles = financer + '/blob/03e8d19c0f69a8c244433591c711647d16cf92f3/'
+const saborFiles = sabor + '/blob/f3a833be6e19d538800d24761f374dc8c4e7fdb9/'
 
 export const doors: readonly Door[] = [
   {
-    id: 'ayllu',
-    title: 'Ayllu',
-    subtitle: 'Orquestrador Multiagente de Inteligência Artificial',
-    role: 'Criador e mantenedor',
-    collaboration: 'Projeto individual open source',
-    period: 'Dezembro de 2026–Atual',
-    description: 'Aplicativo desktop que coordena agentes de direção, desenvolvimento, revisão de qualidade e identificação de bugs. Uso o Ayllu diariamente. O multiplayer em tempo real está em desenvolvimento.',
-    highlights: ['Filas independentes por projeto', 'LLMs, CLIs, MCP e Ollama', 'Canvas 2D e monitoramento de execução'],
-    links: [{ label: 'GitHub', href: 'https://github.com/bieuzl/ayllu' }],
-    cards: [
+    id: 'ayllu', index: '01', title: 'Ayllu',
+    subtitle: 'Orquestrador multiagente de inteligência artificial',
+    summary: 'Aplicativo para coordenar agentes especializados em direção, desenvolvimento, revisão de qualidade e identificação de erros, com execução isolada por projeto.',
+    role: 'Criador e mantenedor', period: 'Dez/2026 – Atual', team: 'Projeto individual de código aberto', stage: 'Uso diário no próprio fluxo',
+    mainStack: ['Electron', 'Node.js', 'TypeScript', 'Canvas 2D', 'MCP'],
+    highlights: ['Filas independentes por projeto', 'LLMs, CLIs locais, MCP e Ollama', 'Canvas 2D e monitoramento de execução'],
+    link: { label: 'GitHub', href: ayllu },
+    captures: [{ src: 'ayllu-city.webp', alt: 'Mapa de projetos do Ayllu em Canvas 2D com a lista de agentes', width: 1180, height: 736, caption: 'Cidade 2.5D e agentes na interface do Ayllu' }],
+    chapters: [
       {
-        id: 'ayllu-city', icon: 'city',
-        title: 'Canvas e observabilidade',
-        subtitle: 'Projetos e suas execuções em uma interface visual',
-        description: 'O Canvas 2D reúne os projetos e seus agentes em um mapa. O cache reaproveita elementos renderizados, enquanto a câmera e o minimapa ajudam a navegar entre os projetos.',
-        details: [
-          { title: 'Acompanhamento de tarefas', description: 'Duração, status, tokens e handoffs mostram onde está o trabalho e quando ele passa de um agente para outro.' },
-          { title: 'Monitoramento local', description: 'A aplicação acompanha RAM, uptime, estimativa de CPU e o processo Node.js com seus processos filhos.' },
-        ],
-        stack: ['Canvas 2D', 'JavaScript', 'HTML', 'CSS', 'WebSocket'],
-        preview: {
-          device: 'browser', label: 'Visão do projeto', steps: ['Canvas com cache', 'Câmera e minimapa', 'Acompanhamento de execução'],
-          image: { src: 'ayllu-city.webp', alt: 'Interface do Ayllu com mapa de projetos e lista de agentes', width: 1180, height: 736, caption: 'Captura do Ayllu' },
-        },
+        id: 'context', label: 'O problema', title: 'Coordenar agentes sem perder o contexto de cada projeto',
+        lead: 'Quando tarefas de desenvolvimento e revisão estão espalhadas entre ferramentas, fica difícil acompanhar quem está trabalhando e em que etapa. O Ayllu reúne essa operação numa cidade 2.5D.',
+        items: ['public/ reúne câmera, minimapa e cache da cidade em Canvas 2D. electron/ empacota a interface e o servidor local para computador.'],
+        visual: { kind: 'captures' },
+        source: { label: 'public/map-cache.js', href: aylluFiles + 'public/map-cache.js' },
       },
       {
-        id: 'ayllu-orchestration', icon: 'agent',
-        title: 'Filas por projeto',
-        subtitle: 'Execução sequencial na fila e concorrente entre projetos',
-        description: 'Cada projeto tem sua própria fila. As tarefas avançam em sequência dentro dela, enquanto as filas dos demais projetos podem rodar em paralelo.',
-        details: [
-          { title: 'Integrações de execução', description: 'O orquestrador conecta diferentes APIs de LLMs, CLIs, servidores MCP e Ollama.' },
-          { title: 'Ciclo de vida', description: 'A aplicação acompanha os processos iniciados pela orquestração e permite cancelar execuções.' },
-        ],
-        stack: ['Electron', 'Node.js', 'TypeScript', 'SQLite', 'MCP', 'APIs de LLMs', 'Ollama'],
-        preview: { device: 'browser', label: 'Fluxo de execução', steps: ['Tarefa entra na fila do projeto', 'Agente executa pela integração escolhida', 'Status e handoffs acompanham a execução'] },
+        id: 'architecture', label: 'Arquitetura na prática', title: 'Uma fila por projeto, vários projetos em paralelo',
+        lead: 'Cada projeto consome suas tarefas na ordem de chegada. Enquanto ele aguarda a execução de um agente, outra fila pode avançar independentemente.',
+        items: ['project-queue.ts guarda o estado de execução por projeto e espera uma tarefa terminar antes de consumir a próxima.', 'Ao cancelar, a fila pendente é esvaziada e a execução atual recebe um sinal de interrupção.', 'O servidor distribui eventos ao mapa por WebSocket. A camada src/db/ mantém os dados em SQLite.'],
+        visual: { kind: 'queues' },
+        source: { label: 'src/services/project-queue.ts', href: aylluFiles + 'src/services/project-queue.ts' },
       },
       {
-        id: 'ayllu-architecture', icon: 'server',
-        title: 'Testes e CI',
-        subtitle: 'Validação local e em ambientes de CI',
-        description: 'A execução local relatada aprovou os 58 testes automatizados distribuídos em 10 arquivos, com 30,27% de cobertura de linhas.',
-        details: [
-          { title: 'Matriz de CI', description: 'O GitHub Actions verifica Linux, macOS, Windows e Docker. Linux, macOS e Docker passaram.' },
-          { title: 'Windows', description: 'Houve uma investigação pontual da árvore de processos nesse ambiente.' },
-        ],
-        stack: ['GitHub Actions', 'Docker Compose'],
-        preview: { device: 'browser', label: 'Validação local e CI', steps: ['58 testes aprovados localmente', '30,27% de cobertura local de linhas', 'CI em Linux, macOS, Windows e Docker'] },
+        id: 'deliveries', label: 'Decisões técnicas', title: 'Provedores intercambiáveis e execução observável',
+        lead: 'APIs de modelos, CLIs locais, Ollama e servidores MCP podem participar da mesma operação. A visualização acompanha o estado da tarefa e as transferências entre agentes.',
+        items: ['O módulo de recursos acompanha RAM, tempo em execução e estimativa de CPU. O rastreador de processos permite associar processos filhos às execuções.'],
+        visual: { kind: 'facts', points: [
+          { label: 'LLMs e Ollama', detail: 'APIs de provedores e modelos locais' },
+          { label: 'CLIs e MCP', detail: 'Execução local e ferramentas integradas' },
+          { label: 'Telemetria', detail: 'Duração, estado, tokens, RAM e CPU' },
+        ] },
+        source: { label: 'src/services/system-resources.ts', href: aylluFiles + 'src/services/system-resources.ts' },
+      },
+      {
+        id: 'stage', label: 'Resultados e status', title: 'Uso diário e verificação em quatro ambientes',
+        lead: 'A integração contínua tem uma matriz para Linux, macOS e Windows, além de uma validação Docker que verifica a inicialização e a persistência após reiniciar o contêiner.',
+        items: ['Na execução local relatada, 58 testes em 10 arquivos passaram. A cobertura de linhas registrada foi de 30,27%.', 'Linux, macOS e Docker passaram na rodada relatada. A árvore de processos no Windows segue em investigação pontual.', 'Colaboração em tempo real em desenvolvimento.'],
+        visual: { kind: 'facts', points: [
+          { label: '58 testes', detail: 'Execução local relatada em 10 arquivos' },
+          { label: '30,27%', detail: 'Cobertura de linhas registrada' },
+          { label: '4 ambientes', detail: 'Linux, macOS, Windows e Docker' },
+        ] },
+        source: { label: '.github/workflows/ci.yml', href: aylluFiles + '.github/workflows/ci.yml' },
       },
     ],
   },
   {
-    id: 'ayni',
-    title: 'Ayni CRM',
-    subtitle: 'CRM Inteligente e Automação Comercial',
-    role: 'Fundador, CEO e responsável pela IA',
-    collaboration: 'Equipe de 2',
-    period: 'Outubro de 2026–Atual',
-    description: 'CRM para prospecção, auditoria técnica e gestão de estúdios, com cobranças e assinaturas. O MVP e seus agentes estão em desenvolvimento e o produto está em validação interna, sem clientes pagantes em produção.',
+    id: 'ayni', index: '02', title: 'Ayni CRM',
+    subtitle: 'CRM inteligente e automação comercial',
+    summary: 'CRM que centraliza prospecção, auditoria técnica, gestão de estúdios, cobranças e assinaturas, com Asta e Atlas em desenvolvimento sobre o Google Gemini.',
+    role: 'Fundador, CEO e responsável por IA', period: 'Out/2026 – Atual', team: 'Equipe de 2', stage: 'MVP em validação interna',
+    mainStack: ['React', 'TypeScript', 'Supabase', 'Google Gemini', 'Deno'],
     highlights: ['Agentes Asta e Atlas com Gemini', 'Prospecção e auditoria técnica', 'Gestão de estúdios, cobranças e assinaturas'],
-    privateRepo: true,
-    cards: [
+    chapters: [
       {
-        id: 'ayni-agents', icon: 'agent',
-        title: 'Asta e Atlas',
-        subtitle: 'Dois agentes especializados com Google Gemini',
-        description: 'Sou responsável pela frente de IA do CRM. Asta e Atlas usam Google Gemini e estão em desenvolvimento para atender necessidades operacionais diferentes.',
-        details: [
-          { title: 'Asta', description: 'Dedica-se ao suporte e às rotinas operacionais do estúdio.' },
-          { title: 'Atlas', description: 'Concentra análises, processamento e automações mais complexas.' },
-        ],
-        stack: ['Google Gemini', 'TypeScript'],
-        preview: { device: 'browser', label: 'Especialidades dos agentes', steps: ['Asta · Suporte e rotinas operacionais', 'Atlas · Análises, processamento e automações complexas'] },
+        id: 'context', label: 'O problema', title: 'Da prospecção à assinatura no mesmo CRM',
+        lead: 'A operação comercial atravessa etapas diferentes. O Ayni CRM reúne o trabalho de prospecção e auditoria, a gestão de estúdios e os processos de cobrança e assinatura.',
+        items: ['Sou responsável pela frente de IA e atuo como fundador em uma equipe de duas pessoas.'],
+        visual: { kind: 'facts', points: [
+          { label: 'Prospecção', detail: 'Fluxos comerciais e auditoria técnica' },
+          { label: 'Gestão de estúdios', detail: 'Organização da operação' },
+          { label: 'Cobranças e assinaturas', detail: 'Pagamentos e formalização de documentos' },
+        ] },
       },
       {
-        id: 'ayni-commercial', icon: 'crm',
-        title: 'Operação de estúdios',
-        subtitle: 'Prospecção, auditoria, cobranças e assinaturas',
-        description: 'O MVP reúne prospecção, auditoria técnica e gestão comercial para que o estúdio acompanhe essas atividades no CRM.',
-        details: [
-          { title: 'Gestão comercial', description: 'Cobranças e assinaturas fazem parte do escopo junto às ferramentas de prospecção e auditoria.' },
-          { title: 'Serviços integrados', description: 'O projeto inclui Asaas para cobranças, Resend para e-mail e ZapSign para assinaturas.' },
-        ],
-        stack: ['Asaas', 'Resend', 'ZapSign'],
-        preview: { device: 'browser', label: 'Jornada comercial', steps: ['Prospecção', 'Auditoria técnica', 'Gestão de estúdios, cobranças e assinaturas'] },
+        id: 'architecture', label: 'Arquitetura na prática', title: 'Asta e Atlas, com responsabilidades distintas',
+        lead: 'O Google Gemini é a base dos dois agentes em desenvolvimento. Asta atende suporte e rotinas operacionais. Atlas é voltado a análises, processamento e automações mais complexas.',
+        items: ['O monorepo organizado com pnpm reúne a interface em React e TypeScript, servida pelo Vite, e as interações em GSAP. A implantação da interface usa Vercel.'],
+        visual: { kind: 'agents', points: [
+          { label: 'Asta', detail: 'Suporte e rotinas operacionais' },
+          { label: 'Atlas', detail: 'Análises, processamento e automações complexas' },
+        ] },
       },
       {
-        id: 'ayni-architecture', icon: 'database',
-        title: 'Monorepo e Supabase',
-        subtitle: 'Interface animada e serviços de aplicação',
-        description: 'O monorepo usa pnpm para organizar o código do CRM, da interface aos serviços de aplicação.',
-        details: [
-          { title: 'Interface', description: 'React e TypeScript compõem o frontend com Vite e animações GSAP. A stack de implantação inclui Vercel.' },
-          { title: 'Serviços de aplicação', description: 'O Supabase reúne Auth, Storage e Realtime. O projeto usa PostgreSQL e Edge Functions em Deno.' },
-        ],
-        stack: ['React', 'TypeScript', 'Vite', 'GSAP', 'pnpm', 'Supabase', 'PostgreSQL', 'Deno', 'Vercel'],
-        preview: { device: 'browser', label: 'Arquitetura do CRM', steps: ['Interface React com TypeScript e GSAP', 'Supabase Auth, Storage e Realtime', 'Edge Functions e PostgreSQL'] },
-      },
-    ],
-  },
-  {
-    id: 'financer',
-    title: 'Financer AI',
-    subtitle: 'Gestão Financeira com Inteligência Artificial',
-    role: 'Desenvolvedor',
-    collaboration: 'Projeto colaborativo',
-    period: 'Junho de 2026–Atual',
-    description: 'Protótipo de portfólio com foco em backend e integrações. Usa WhatsApp e Gemini para transformar mensagens em linguagem natural em registros financeiros estruturados.',
-    highlights: ['Extração e classificação com Gemini', 'Webhooks e integração com WhatsApp', 'Backend Java e Node.js com PostgreSQL'],
-    links: [{ label: 'GitHub', href: 'https://github.com/EzequielMags/FinancerAI' }],
-    cards: [
-      {
-        id: 'financer-api', icon: 'server',
-        title: 'API financeira em Java',
-        subtitle: 'Regras de negócio, segurança e persistência',
-        description: 'A API Java recebe os registros já estruturados e aplica as regras de negócio do protótipo antes da persistência.',
-        details: [
-          { title: 'Regras e segurança', description: 'O backend usa Java 17 e Spring Boot para processar as operações financeiras e Spring Security para proteger o acesso às APIs.' },
-          { title: 'Persistência relacional', description: 'JPA e Hibernate fazem o mapeamento para armazenar os registros no PostgreSQL.' },
-        ],
-        stack: ['Java 17', 'Spring Boot', 'Spring Security', 'JPA', 'Hibernate', 'PostgreSQL'],
-        preview: {
-          device: 'browser', label: 'Serviço de transações', steps: ['Registro estruturado recebido pela API', 'Validação e regras de negócio', 'Persistência em PostgreSQL'],
-          image: { src: 'financerai-mockup.svg', alt: 'Mockup com mensagem financeira, código ilustrativo da API Java e confirmação do registro', width: 800, height: 500, caption: 'Mockup ilustrativo do fluxo' },
-        },
+        id: 'deliveries', label: 'Decisões técnicas', title: 'Supabase no núcleo, serviços especializados nas integrações',
+        lead: 'Supabase concentra autenticação, armazenamento e atualizações em tempo real sobre PostgreSQL. As Edge Functions usam Deno.',
+        items: ['Auth gerencia o acesso, Storage guarda arquivos, Realtime distribui atualizações e as funções em Deno executam rotinas no servidor.', 'Asaas cobre cobranças e assinaturas financeiras. Resend envia e-mails e ZapSign cobre assinaturas de documentos.'],
+        visual: { kind: 'facts', points: [
+          { label: 'Supabase', detail: 'Auth · Storage · Realtime · Edge Functions' },
+          { label: 'Asaas', detail: 'Cobranças e assinaturas' },
+          { label: 'Resend', detail: 'E-mails' },
+          { label: 'ZapSign', detail: 'Assinaturas de documentos' },
+        ] },
       },
       {
-        id: 'financer-whatsapp', icon: 'message',
-        title: 'Da mensagem ao registro',
-        subtitle: 'Extração e classificação em linguagem natural',
-        description: 'O usuário descreve um gasto ou recebimento no WhatsApp. O Google Gemini interpreta, extrai e classifica as informações para que o backend receba um registro estruturado.',
-        details: [
-          { title: 'Exemplo ilustrativo', description: 'Uma mensagem como “Gastei R$ 50 no Uber” pode ser estruturada como despesa de transporte no valor de R$ 50.' },
-          { title: 'Canal de entrada', description: 'O protótipo usa a WhatsApp Cloud API e a Meta Graph API na integração de mensagens.' },
-        ],
-        stack: ['Google Gemini', 'WhatsApp Cloud API', 'Meta Graph API'],
-        preview: { device: 'phone', label: 'Registro pelo WhatsApp', steps: ['Mensagem em linguagem natural', 'Extração e classificação com Gemini', 'Registro financeiro estruturado'] },
-      },
-      {
-        id: 'financer-integrations', icon: 'server',
-        title: 'Serviço intermediário',
-        subtitle: 'Integração entre mensageria e backends',
-        description: 'Um serviço intermediário recebe os webhooks do WhatsApp e conecta os eventos de mensagem aos backends do protótipo.',
-        details: [
-          { title: 'Borda de integração', description: 'Node.js e Fastify compõem o backend que recebe os eventos do canal e faz a ponte com o processamento das mensagens.' },
-          { title: 'Domínio financeiro', description: 'Os registros estruturados seguem para as APIs que tratam as regras de negócio, a segurança e a gravação em PostgreSQL.' },
-        ],
-        stack: ['Node.js', 'Fastify', 'WhatsApp Cloud API', 'Meta Graph API', 'PostgreSQL'],
-        preview: { device: 'browser', label: 'Fluxo da integração', steps: ['WhatsApp Cloud API e Meta Graph API', 'Webhooks recebidos no serviço intermediário', 'Processamento nos backends e persistência'] },
+        id: 'stage', label: 'Resultados e status', title: 'MVP em validação interna',
+        lead: 'Os fluxos comerciais estão em desenvolvimento e validação interna. Asta e Atlas continuam em desenvolvimento.',
+        items: ['O repositório é privado e pode ser apresentado em demonstração técnica. Sem clientes pagantes em produção.'],
+        visual: { kind: 'facts', points: [
+          { label: 'MVP', detail: 'Validação interna' },
+          { label: 'Asta e Atlas', detail: 'Agentes em desenvolvimento' },
+          { label: 'Repositório privado', detail: 'Demonstração técnica' },
+        ] },
       },
     ],
   },
   {
-    id: 'sabor',
-    title: 'Sabor Local',
-    subtitle: 'Aplicativo Mobile de Delivery',
-    role: 'Desenvolvedor',
-    collaboration: 'Grupo FN · Equipe de 5',
-    period: 'Setembro–Dezembro de 2026',
-    description: 'Projeto acadêmico colaborativo de delivery. O aplicativo reúne login social, verificação por código, pedidos, pagamentos em sandbox e rastreamento.',
-    highlights: ['Flutter e testes em iPhone físico', 'Login Google, OTP e redefinição de senha', 'Pedidos, rastreamento e pagamentos em sandbox'],
-    links: [{ label: 'GitHub', href: 'https://github.com/bieuzl/sabor-local' }],
-    cards: [
+    id: 'financer', index: '03', title: 'Financer AI',
+    subtitle: 'Gestão financeira com inteligência artificial',
+    summary: 'Protótipo que transforma mensagens de WhatsApp em registros de receitas e despesas, da interpretação em linguagem natural à persistência no PostgreSQL.',
+    role: 'Desenvolvedor · APIs Java e segurança', period: 'Jun/2026 – Atual', team: 'Projeto colaborativo', stage: 'Protótipo de portfólio',
+    mainStack: ['Java 17', 'Spring Boot', 'Node.js', 'Google Gemini', 'PostgreSQL'],
+    highlights: ['Extração e classificação com Gemini', 'Webhooks e integração com WhatsApp', 'Serviços Java e Node.js com PostgreSQL'],
+    link: { label: 'GitHub', href: financer },
+    chapters: [
       {
-        id: 'sabor-app', icon: 'mobile',
-        title: 'Aplicativo em Flutter',
-        subtitle: 'Builds e testes no iPhone',
-        description: 'O Grupo FN desenvolveu uma jornada de delivery em Flutter e Dart, do cardápio ao acompanhamento do pedido.',
-        details: [
-          { title: 'Validação no dispositivo', description: 'Os builds foram gerados com Xcode e testados em um iPhone físico.' },
-          { title: 'Entrega acadêmica', description: 'O trabalho foi desenvolvido por uma equipe de cinco pessoas e incluiu uma apresentação acadêmica.' },
-        ],
-        stack: ['Flutter', 'Dart', 'Xcode'],
-        preview: {
-          device: 'phone', label: 'Cardápio', steps: ['Cardápio no aplicativo', 'Seleção de produtos', 'Fluxo de pedido'],
-          image: { src: 'sabor-menu.webp', alt: 'Tela do cardápio no aplicativo Sabor Local', width: 510, height: 1106, caption: 'Captura do aplicativo no iPhone' },
-        },
+        id: 'context', label: 'O problema', title: 'Registrar uma despesa com a mesma facilidade de mandar mensagem',
+        lead: 'Receitas e despesas podem ser descritas em português no WhatsApp. A proposta é retirar o preenchimento manual do caminho entre a conversa e o controle financeiro.',
+        items: ['Quando a entrada não é reconhecida como transação, o serviço responde ao usuário em vez de persistir uma movimentação.'],
+        visual: { kind: 'facts', points: [
+          { label: 'Entrada', detail: 'Mensagem de texto pelo WhatsApp' },
+          { label: 'Classificação', detail: 'Tipo, valor, categoria e descrição' },
+          { label: 'Resposta', detail: 'Confirmação ou mensagem de entrada não reconhecida' },
+        ] },
+        source: { label: 'Fluxo financeiro', href: financerFiles + 'docs/fluxo-financeiro.md' },
       },
       {
-        id: 'sabor-auth', icon: 'server',
-        title: 'Acesso e recuperação',
-        subtitle: 'Login social, OTP e redefinição de senha',
-        description: 'O fluxo de acesso inclui login social, verificação por código e redefinição de senha. O aplicativo se comunica com o backend por APIs REST.',
-        details: [
-          { title: 'Entrada com Google', description: 'Firebase integra o login social do Google ao aplicativo Flutter.' },
-          { title: 'Verificação e recuperação', description: 'O backend integra Xano e Brevo para apoiar a verificação por OTP e a recuperação de acesso.' },
-        ],
-        stack: ['Firebase', 'Xano', 'Brevo', 'APIs REST'],
-        preview: { device: 'browser', label: 'Fluxos de autenticação', steps: ['Login social com Google e Firebase', 'Verificação por código OTP', 'Redefinição de senha'] },
+        id: 'architecture', label: 'Arquitetura na prática', title: 'Da mensagem à transação confirmada',
+        lead: 'O Fastify recebe o evento do WhatsApp. O serviço Node.js interpreta a mensagem com Gemini, envia a transação à API Java e confirma a operação pelo WhatsApp após a gravação.',
+        items: ['No serviço Node.js, src/routes recebe os eventos, src/services coordena a interpretação e src/integrations conecta os serviços externos. A confirmação volta pela API da Meta.'],
+        visual: { kind: 'flow', points: [
+          { label: 'WhatsApp', detail: 'A WhatsApp Cloud API entrega a mensagem ao serviço intermediário.' },
+          { label: 'Node.js e Fastify', detail: 'O webhook encaminha o texto ao serviço de interpretação.' },
+          { label: 'Google Gemini', detail: 'O modelo identifica o tipo, o valor, a categoria e a descrição da transação.' },
+          { label: 'Java 17 e Spring Boot', detail: 'TransactionController recebe o DTO e encaminha ao TransactionService.' },
+          { label: 'PostgreSQL', detail: 'TransactionRepository grava a entidade Transaction via Spring Data JPA.' },
+        ] },
+        source: { label: 'backend-node/src/services/whatsapp.service.js', href: financerFiles + 'backend-node/src/services/whatsapp.service.js' },
       },
       {
-        id: 'sabor-delivery', icon: 'cart',
-        title: 'Pedidos e rastreamento',
-        subtitle: 'Checkout com pagamentos em sandbox',
-        description: 'A jornada conecta a criação do pedido, a etapa de pagamento e o rastreamento no aplicativo.',
-        details: [
-          { title: 'Pagamento de teste', description: 'O checkout integra Asaas em sandbox, onde é possível testar o fluxo sem movimentar dinheiro real.' },
-          { title: 'Depois do checkout', description: 'O acompanhamento do pedido continua no app pelo fluxo de rastreamento.' },
-        ],
-        stack: ['Flutter', 'Xano', 'Asaas', 'APIs REST'],
-        preview: {
-          device: 'phone', label: 'Checkout do aplicativo', steps: ['Pedido', 'Pagamento em sandbox', 'Rastreamento'],
-          image: { src: 'sabor-checkout.webp', alt: 'Tela de checkout do Sabor Local com opção de entrega e seção de pagamento', width: 510, height: 1106, caption: 'Captura do aplicativo no iPhone' },
-        },
+        id: 'deliveries', label: 'Decisões técnicas', title: 'Regras financeiras separadas da interface HTTP',
+        lead: 'O módulo Java separa controladores, serviços, entidades, DTOs e repositórios. Spring Security fica na camada de configuração e Spring Data JPA faz o mapeamento para o PostgreSQL.',
+        items: ['As pastas backend-node e backend-java refletem as duas responsabilidades. O serviço Java agrupa movimentações por tipo e calcula saldo.'],
+        visual: { kind: 'facts', points: [
+          { label: 'TransactionController', detail: 'Entrada HTTP e retorno das transações' },
+          { label: 'TransactionService', detail: 'Persistência e cálculo do resumo' },
+          { label: 'TransactionRepository', detail: 'Consulta e gravação via JPA' },
+        ] },
+        source: { label: 'backend-java/ARQUITETURA.md', href: financerFiles + 'backend-java/ARQUITETURA.md' },
+      },
+      {
+        id: 'stage', label: 'Resultados e status', title: 'Protótipo com fluxo de confirmação e resumo financeiro',
+        lead: 'O repositório documenta um projeto acadêmico colaborativo em desenvolvimento. A API contém a rota de resumo financeiro e o serviço Node.js já possui o fluxo de confirmação por mensagem.',
+        items: ['O README atribui a Gabriel as APIs principais, a autenticação, as regras de negócio e a persistência no módulo Java.'],
+        visual: { kind: 'facts', points: [
+          { label: 'GET /dashboard/summary', detail: 'Total de receitas, despesas e saldo' },
+          { label: 'Projeto acadêmico', detail: 'Protótipo colaborativo em desenvolvimento' },
+        ] },
+        source: { label: 'DashboardController.java', href: financerFiles + 'backend-java/src/main/java/com/financer/IA/controller/DashboardController.java' },
+      },
+    ],
+  },
+  {
+    id: 'sabor', index: '04', title: 'Sabor Local',
+    subtitle: 'Aplicativo de entrega de comida',
+    summary: 'Aplicativo acadêmico em Flutter, com acesso por conta Google, verificação por e-mail, pagamentos em ambiente de testes e acompanhamento do pedido.',
+    role: 'Desenvolvedor', period: 'Set/2026 – Dez/2026', team: 'Grupo FN · 5 integrantes', stage: 'Projeto acadêmico',
+    mainStack: ['Flutter', 'Dart', 'Firebase', 'Xano', 'Asaas'],
+    highlights: ['Flutter e compilação em iPhone físico', 'Acesso com o Google, OTP e redefinição de senha', 'Pedidos, rastreamento e pagamentos em ambiente de testes'],
+    link: { label: 'GitHub', href: sabor },
+    captures: [
+      { src: 'sabor-menu.webp', alt: 'Tela do cardápio no Sabor Local', width: 510, height: 1106, caption: 'Cardápio' },
+      { src: 'sabor-checkout.webp', alt: 'Tela de finalização do pedido no Sabor Local', width: 510, height: 1106, caption: 'Finalização' },
+    ],
+    chapters: [
+      {
+        id: 'context', label: 'O problema', title: 'Uma jornada de pedido inteira no celular',
+        lead: 'O Grupo FN criou um aplicativo que reúne descoberta de produtos, montagem do carrinho, pagamento e acompanhamento do pedido.',
+        items: ['A interface foi construída em Flutter e Dart. As capturas mostram o aplicativo executado em iPhone físico.'],
+        visual: { kind: 'captures' },
+        source: { label: 'README do aplicativo', href: saborFiles + 'README.md' },
+      },
+      {
+        id: 'architecture', label: 'Arquitetura na prática', title: 'Flutter no aparelho, serviços de pedido em Xano',
+        lead: 'O acesso por conta Google usa Firebase Auth. O aplicativo chama os serviços de Xano por REST, onde ficam os fluxos de pedidos, e-mail e pagamentos.',
+        items: ['Em lib/, auth/ cobre o acesso e backend/api_requests/ reúne chamadas aos serviços. Cardápio, carrinho, pagamento e pedidos têm módulos próprios.', 'A integração com Asaas cobre Pix e cartões no ambiente de testes. O Brevo envia os e-mails de verificação.'],
+        visual: { kind: 'flow', points: [
+          { label: 'Flutter e Dart', detail: 'Interface de cardápio, carrinho, pedido e mapa.' },
+          { label: 'Google e Firebase Auth', detail: 'Acesso com a conta Google pelo Firebase.' },
+          { label: 'Xano e Brevo', detail: 'Xano valida o código OTP antes de criar a conta. Brevo entrega o código por e-mail.' },
+          { label: 'Asaas', detail: 'Xano integra Pix e cartões pelo Asaas no ambiente de testes.' },
+        ] },
+        source: { label: 'lib/backend/api_requests/api_calls.dart', href: saborFiles + 'lib/backend/api_requests/api_calls.dart' },
+      },
+      {
+        id: 'deliveries', label: 'Decisões técnicas', title: 'Confirmar o e-mail antes de criar a conta',
+        lead: 'Cadastrar antes de validar o e-mail podia deixar contas incompletas. DadosCadastroPendente mantém o formulário em memória até concluir a verificação.',
+        items: ['Como o envio ficava no Xano atrás do mesmo contrato REST, a troca do provedor de e-mail para Brevo não exigiu reinstalar o aplicativo.'],
+        visual: { kind: 'facts', points: [
+          { label: 'DadosCadastroPendente', detail: 'Dados de cadastro em memória' },
+          { label: 'OTP por e-mail', detail: 'Verificação antes de persistir a conta' },
+          { label: 'Brevo', detail: 'Envio centralizado no Xano' },
+        ] },
+        source: { label: 'dados_cadastro_pendente.dart', href: saborFiles + 'lib/cadastro_pessoal_page/dados_cadastro_pendente.dart' },
+      },
+      {
+        id: 'stage', label: 'Resultados e status', title: 'Validação em iPhone e apresentação acadêmica',
+        lead: 'O projeto foi compilado via Xcode e validado em iPhone físico. A entrega inclui acompanhamento do pedido com mapa e uma linha do tempo por etapa.',
+        items: ['O README registra a compilação nativa e a análise estática sem erros na execução relatada.'],
+        visual: { kind: 'facts', points: [
+          { label: 'Xcode', detail: 'Compilação em iPhone físico' },
+          { label: 'Rastreamento', detail: 'Confirmado, preparo, em rota e chegando' },
+          { label: 'Grupo FN', detail: 'Apresentação acadêmica' },
+        ] },
+        source: { label: 'mapa_rastreio_pedido.dart', href: saborFiles + 'lib/custom_code/widgets/mapa_rastreio_pedido.dart' },
       },
     ],
   },
 ]
-

@@ -5,12 +5,14 @@ import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
 
 gsap.registerPlugin(ScrollTrigger)
+// Lenis is driven by the GSAP ticker, so lag smoothing would desync scroll and scrubbed tweens.
+gsap.ticker.lagSmoothing(0)
 
 export const studioNavigation = [
   ['home', 'Home'],
   ['doors', 'Projetos'],
-  ['experience', 'Experiência'],
-  ['education', 'Formação'],
+  ['experience', 'Trajetória'],
+  ['about', 'Sobre'],
   ['stack', 'Stack'],
   ['contact', 'Contato'],
 ] as const
@@ -18,6 +20,8 @@ export const studioNavigation = [
 export type Destination = (typeof studioNavigation)[number][0]
 
 export function getStudioDestination(hash: string): Destination | undefined {
+  // Preserva links antigos de formação após a unificação na linha do tempo.
+  if (hash === '#education') return 'experience'
   const id = hash.slice(1)
   return studioNavigation.find(([destination]) => destination === id)?.[0]
 }

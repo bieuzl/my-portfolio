@@ -1,118 +1,94 @@
 export const profile = {
   name: 'Gabriel de França Castro',
-  positioning: 'Inteligência Artificial • Engenharia de Agentes • Orquestração Multiagente • Software',
+  positioning: 'Inteligência Artificial · Engenharia de Agentes · Orquestração Multiagente · Automação · Desenvolvimento de Software',
   location: 'São Paulo – SP, Brasil',
-  availability: 'Presencial em São Paulo, híbrido ou remoto. Preferência por híbrido e remoto.',
-  objective: 'Busco oportunidades de estágio e nível júnior em IA e IA Generativa, engenharia de agentes, orquestração multiagente, automação inteligente, engenharia de software, Full Stack, Back-end e TI.',
-  languages: 'Português nativo · Inglês iniciante',
+  contactSubtitle: 'Projetos, arquitetura de sistemas com IA e trocas técnicas.',
   email: 'Gabrielcastro.dev01@gmail.com',
-  phone: '(11) 96207-4457',
-  phoneUrl: 'tel:+5511962074457',
   whatsapp: 'https://wa.me/5511962074457',
   linkedin: 'https://www.linkedin.com/in/bieuzl',
   github: 'https://github.com/bieuzl',
-  portfolio: 'https://my-portfolio-seven-beryl-94.vercel.app',
 } as const
 
 export const experience = [
   {
+    id: 'faculdade-impacta',
+    year: '2026',
+    period: 'AGO 2026 — ATUAL',
+    company: 'Faculdade Impacta',
+    role: 'Tecnologia em Análise e Desenvolvimento de Sistemas (Noturno)',
+    description: '1º semestre concluído, previsão de conclusão em junho de 2029. Base acadêmica combinada à prática diária em Inteligência Artificial e arquitetura de software.',
+  },
+  {
     id: 'impacta',
+    year: '2026',
+    period: 'AGO 2026 — NOV 2026',
     company: 'Impacta',
     role: 'Consultor de Vendas',
-    period: '17/08/2026 – 09/11/2026',
-    caption: '130% da meta · +50 leads/dia',
-    deliveries: [
-      'Atendimento ativo e receptivo de mais de 50 leads por dia via RD Station CRM e WhatsApp.',
-      'Prospecção, qualificação, negociação, contorno de objeções e fechamento de matrículas.',
-      'Uso de ferramentas de IA para agilizar abordagens e apoiar rotinas comerciais.',
-    ],
-    highlights: [
-      { value: '130%', label: 'da meta no 1º mês, com entrada na metade do período' },
-      { value: '100%', label: 'da meta no 2º mês' },
-      { value: '89%', label: 'da meta no 3º mês' },
-    ],
+    description: 'Atendimento ativo e receptivo de mais de 50 leads por dia via RD Station CRM e WhatsApp. Resultados: 130% da meta no 1º mês (entrando na metade), 100% no 2º mês e 89% no 3º mês, aplicando ferramentas de IA para agilizar abordagens e rotinas comerciais.',
   },
   {
     id: 'aec',
+    year: '2025',
+    period: 'SET 2025 — ABR 2026',
     company: 'AeC',
     role: 'Aprendiz de Telesserviços',
-    period: '15/09/2025 – 02/04/2026',
-    caption: 'Operação Livelo',
-    deliveries: [
-      'Atendimento e suporte ao cliente na operação do produto Livelo.',
-      'Diagnóstico, análise e resolução direta de solicitações ou encaminhamento estruturado a áreas especializadas.',
-    ],
-    highlights: [{ value: 'Livelo', label: 'Operação de atendimento e suporte' }],
+    description: 'Atendimento e suporte ao cliente na operação Livelo, atuando no diagnóstico, análise e resolução direta ou encaminhamento estruturado de demandas.',
   },
   {
     id: 'la-pasta',
+    year: '2025',
+    period: 'FEV 2025 — JUN 2025',
     company: 'La Pasta Fina',
-    role: 'Auxiliar de Cozinha / Operador de Máquinas',
-    period: 'Fev/2025 – 29/06/2025',
-    caption: '~10 pessoas treinadas',
-    note: 'Registro formal de 01/04/2025 a 29/06/2025.',
-    deliveries: [
-      'Promoção de Auxiliar de Cozinha para Operador de Máquinas após cerca de um mês.',
-      'Operação de máquinas para produzir massas sob demanda e apoio à organização operacional.',
-    ],
-    highlights: [{ value: '~10', label: 'novos funcionários treinados e orientados' }],
-  },
-] as const
-
-export const education = [
-  {
-    label: 'Graduação',
-    title: 'Faculdade Impacta',
-    description: 'Tecnologia em Análise e Desenvolvimento de Sistemas. Primeiro semestre concluído, período noturno.',
-    period: 'Ago/2026 – Jun/2029 (previsão)',
+    role: 'Operador de Máquinas',
+    description: 'Promoção de Auxiliar de Cozinha para Operador de Máquinas após cerca de 1 mês (registro formal: 01/04/2025 – 29/06/2025). Operação de produção sob demanda, organização de rotina e treinamento de aproximadamente 10 novos funcionários.',
   },
   {
-    label: 'Transferência',
-    title: 'Universidade Cruzeiro do Sul',
-    description: 'Análise e Desenvolvimento de Sistemas, parcialmente cursada. Transferência para a Faculdade Impacta.',
-    period: 'Fev/2024 – Mar/2025',
-  },
-  {
-    label: 'Prática',
-    title: 'Desenvolvimento Profissional Contínuo',
-    description: 'Estudo IA Generativa, Prompt e Context Engineering, arquitetura multiagente, integração de LLMs, automação inteligente, desenvolvimento assistido por IA, APIs e qualidade de software por meio de documentação técnica, experimentação e projetos práticos.',
-  },
-  {
-    label: 'Competências',
-    title: 'Competências comportamentais',
-    description: 'Autodidatismo, pensamento analítico, raciocínio lógico, resolução de problemas, senso de dono, escuta ativa, trabalho em equipe, adaptabilidade, foco em resultados, treinamento de pessoas e mentalidade de produto.',
+    id: 'cruzeiro-do-sul',
+    year: '2024',
+    period: 'FEV 2024 — MAR 2025',
+    company: 'Universidade Cruzeiro do Sul',
+    role: 'Análise e Desenvolvimento de Sistemas',
+    description: 'Graduação parcialmente cursada, seguida de transferência para a Faculdade Impacta.',
   },
 ] as const
 
 export const stack = [
   {
     id: 'ai',
-    title: 'IA e Agentes',
-    description: 'Orquestração de agentes, integração com modelos e automação de fluxos.',
-    tools: ['GenAI', 'LLMs', 'Prompt Engineering', 'Context Engineering', 'AI Agents', 'Multi-Agent Systems', 'Agent Orchestration', 'MCP (servidores existentes)', 'Skills reutilizáveis', 'Tool Calling', 'AI Workflows', 'Agent Handoff', 'Task Delegation', 'Ollama (modelos locais)', 'Otimização de tokens', 'Desenvolvimento assistido por IA'],
-  },
-  {
-    id: 'backend',
-    title: 'Engenharia e Back-end',
-    description: 'Arquitetura de aplicações, integração de serviços, processos e qualidade de software.',
-    tools: ['Arquitetura de aplicações', 'APIs REST/HTTP/JSON', 'WebSocket', 'Webhooks', 'Filas e concorrência entre projetos', 'Ciclo de vida de processos', 'OTP', 'QA', 'Testes automatizados', 'CI', 'Monitoramento de recursos', 'Java 17', 'Spring Boot', 'Spring Security', 'JPA/Hibernate', 'Node.js', 'Fastify', 'Deno', 'TypeScript', 'JavaScript'],
-  },
-  {
-    id: 'frontend',
-    title: 'Front-end e Mobile',
-    description: 'Interfaces web, desktop e mobile, com animação e experimentos em Web 3D.',
-    tools: ['React', 'Vite', 'GSAP', 'Canvas 2D', 'Electron', 'HTML', 'CSS', 'Flutter', 'Dart', 'Xcode', 'Blender (uso pontual em Web 3D)'],
-  },
-  {
-    id: 'infra',
-    title: 'Dados e Infra',
-    description: 'Bancos relacionais, serviços de aplicação, deploy e versionamento.',
-    tools: ['PostgreSQL', 'SQLite', 'SQL', 'Supabase (Auth, Realtime, Storage, Edge Functions)', 'Firebase', 'Xano', 'Git', 'GitHub', 'GitHub Actions', 'Vercel', 'Render', 'Docker Compose', 'pnpm'],
+    title: 'Orquestração e Agentes de IA',
+    tools: [
+      'GenAI', 'LLMs', 'Prompt Engineering', 'Context Engineering', 'AI Agents', 'Multi-Agent Systems',
+      'Agent Orchestration', 'MCP', 'Skills', 'Tool Calling', 'AI Workflows', 'Agent Handoff', 'Task Delegation',
+      'Ollama', 'Otimização de Tokens',
+    ],
   },
   {
     id: 'integrations',
     title: 'Modelos e Integrações',
-    description: 'Modelos e ferramentas de IA, canais, pagamentos e serviços integrados.',
-    tools: ['OpenAI (GPT/ChatGPT/Codex)', 'Anthropic (Claude/Claude Code)', 'Google Gemini', 'Antigravity', 'Kimi', 'Qwen', 'DeepSeek', 'Gemma', 'OpenCode', 'WhatsApp Cloud API', 'Meta Graph API', 'Asaas', 'Resend', 'ZapSign', 'Brevo', 'Google Auth', 'RD Station CRM', 'Trello'],
+    tools: [
+      'OpenAI / Codex', 'Anthropic / Claude Code', 'Google Gemini', 'Antigravity', 'Kimi', 'Qwen', 'DeepSeek', 'Gemma',
+      'OpenCode', 'WhatsApp Cloud API', 'Meta Graph API', 'Asaas', 'Resend', 'ZapSign', 'Brevo', 'Google Auth', 'RD Station CRM',
+    ],
+  },
+  {
+    id: 'backend',
+    title: 'Engenharia e Back-end',
+    tools: [
+      'Java 17', 'Spring Boot', 'Spring Security', 'JPA / Hibernate', 'Node.js', 'Fastify', 'Deno', 'TypeScript',
+      'JavaScript', 'APIs REST', 'WebSocket', 'Webhooks', 'Filas e Concorrência', 'OTP', 'QA / Testes Automatizados', 'CI',
+    ],
+  },
+  {
+    id: 'frontend',
+    title: 'Interfaces e Mobile',
+    tools: ['React', 'Vite', 'GSAP', 'Canvas 2D', 'Electron', 'HTML', 'CSS', 'Flutter', 'Dart', 'Xcode', 'Blender (Web 3D)'],
+  },
+  {
+    id: 'infra',
+    title: 'Dados e Infraestrutura',
+    tools: [
+      'PostgreSQL', 'SQLite', 'SQL', 'Supabase (Auth, Realtime, Storage, Edge Functions)', 'Firebase', 'Xano', 'Git',
+      'GitHub', 'GitHub Actions', 'Vercel', 'Render', 'Docker Compose', 'pnpm',
+    ],
   },
 ] as const

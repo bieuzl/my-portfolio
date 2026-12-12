@@ -1,29 +1,8 @@
 import { useEffect, useRef } from 'react'
-import type { MutableRefObject } from 'react'
-import portraitUrl from '../assets/gabriel.jpg'
+import portraitUrl from '../assets/gabriel-particles.png'
 
-type PortraitParticlesProps = {
-  energy: MutableRefObject<number>
-  visible: boolean
-  reduced: boolean
-}
-
-type Particle = {
-  x: number
-  y: number
-  dustX: number
-  dustY: number
-  size: number
-}
-
-type ParticleField = Particle[][]
-type PortraitFraming = { safeTop: number; eyeLine: number }
-
-// Normalized position of the lower eye in the bundled portrait crop.
-const portraitEyeLine = 0.71
-
-const tones = [34, 52, 73, 98, 130, 165, 205, 248]
-const portraitColors = tones.map((tone) => `rgb(${tone}, ${tone}, ${tone})`)
+const tones = [51, 65, 81, 100, 121, 144, 169, 192]
+const colors = tones.map(tone => `rgb(${tone}, ${tone}, ${tone})`)
 
 function seededRandom(seed: number) {
   return () => {
@@ -32,108 +11,108 @@ function seededRandom(seed: number) {
   }
 }
 
-function photograph(image: HTMLImageElement, resolution: number) {
-  const sample = document.createElement('canvas')
-  sample.width = sample.height = resolution
-  const ctx = sample.getContext('2d', { willReadFrequently: true })
-  if (!ctx) return null
-
-  const square = Math.min(image.naturalWidth, image.naturalHeight)
-  ctx.drawImage(image, (image.naturalWidth - square) / 2, (image.naturalHeight - square) / 2,
-    square, square, 0, 0, resolution, resolution)
-  const { data } = ctx.getImageData(0, 0, resolution, resolution)
-  const background = new Uint8Array(resolution * resolution)
-  const pending: number[] = []
-
-  // Remove edge-connected backdrop pixels without erasing bright features on the subject.
-  function mark(x: number, y: number) {
-    if (x < 0 || x >= resolution || y < 0 || y >= resolution) return
-    const index = y * resolution + x
-    if (background[index]) return
-    const red = data[index * 4]
-    const green = data[index * 4 + 1]
-    const blue = data[index * 4 + 2]
-    if (Math.min(red, green, blue) < 207 || Math.max(red, green, blue) > Math.min(red, green, blue) + 12) return
-    background[index] = 1
-    pending.push(index)
-  }
-
-  for (let edge = 0; edge < resolution; edge++) {
-    mark(edge, 0)
-    mark(edge, resolution - 1)
-    mark(0, edge)
-    mark(resolution - 1, edge)
-  }
-
-  for (let index = 0; index < pending.length; index++) {
-    const x = pending[index] % resolution
-    const y = (pending[index] - x) / resolution
-    mark(x - 1, y)
-    mark(x + 1, y)
-    mark(x, y - 1)
-    mark(x, y + 1)
-  }
-
-  const luma = new Float32Array(resolution * resolution)
-  for (let index = 0; index < luma.length; index++) {
-    if (background[index]) continue
-    const luminance = (data[index * 4] * 0.22 + data[index * 4 + 1] * 0.72 + data[index * 4 + 2] * 0.06) / 255
-    luma[index] = luminance ** 0.72
-  }
-  return { luma, background }
+function smoothstep(edge0: number, edge1: number, value: number) {
+  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)))
+  return t * t * (3 - 2 * t)
 }
 
-function buildField(width: number, height: number, image: HTMLImageElement | null, framing: PortraitFraming): ParticleField {
+function samplePortrait(image: HTMLImageElement, columns: number, rows: number) {
+  const sample = document.createElement('canvas')
+  sample.width = columns
+  sample.height = rows
+  const context = sample.getContext('2d')
+  if (!context) return null
+
+  context.drawImage(image, 0, 0, columns, rows)
+  const { data } = context.getImageData(0, 0, columns, rows)
+  const histogram = new Uint32Array(256)
+  let count = 0
+  for (let offset = 0; offset < data.length; offset += 4) {
+    if (data[offset + 3] < 20) continue
+    histogram[data[offset]]++
+    count++
+  }
+
+  const percentile = (fraction: number) => {
+    let seen = 0
+    for (let level = 0; level < histogram.length; level++) {
+      seen += histogram[level]
+      if (seen >= count * fraction) return level
+    }
+    return 255
+  }
+
+  const black = percentile(0.03)
+  const white = Math.max(black + 12, percentile(0.985))
+  return { data, black, white }
+}
+
+function paintPortrait(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D, image: HTMLImageElement) {
+  const width = canvas.clientWidth
+  const height = canvas.clientHeight
+  if (!width || !height) return
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.75)
+  canvas.width = Math.round(width * dpr)
+  canvas.height = Math.round(height * dpr)
+  context.setTransform(dpr, 0, 0, dpr, 0, 0)
+
+  const navHeight = Number.parseFloat(getComputedStyle(canvas).getPropertyValue('--nav-height'))
+  const safeTop = navHeight + 14
+  const floor = height - Math.max(86, height * 0.12)
+  const aspect = image.naturalWidth / image.naturalHeight
+  const portraitWidth = Math.min(width * 1.21, (floor - safeTop) * aspect, 690)
+  if (portraitWidth <= 0) return
+
+  const portraitHeight = portraitWidth / aspect
+  const top = safeTop + (floor - safeTop - portraitHeight) * 0.43
+  const left = (width - portraitWidth) * 0.5
+  const columns = Math.round(Math.max(105, Math.min(238, portraitWidth / 2.75)))
+  const rows = Math.round(columns / aspect)
+  const step = portraitWidth / columns
+  const sample = samplePortrait(image, columns, rows)
+  if (!sample) return
+
+  const { data, black, white } = sample
   const random = seededRandom(76139)
-  const field: ParticleField = tones.map(() => [])
-  const compact = width < 640
-  const { safeTop, eyeLine } = framing
-  const eyeFit = (eyeLine - safeTop) / portraitEyeLine
-  const size = Math.min(width * (compact ? 1.03 : 0.64), height * (compact ? 0.74 : 0.64),
-    height - safeTop, Math.max(104, eyeFit), 720)
-  if (size <= 0) return field
-  const resolution = Math.max(56, Math.min(118, Math.round(size / 5)))
-  const step = size / resolution
-  const left = (width - size) * 0.5
-  const top = Math.max(safeTop, eyeLine - size * portraitEyeLine)
-  const source = image && photograph(image, resolution)
+  const groups: Path2D[] = colors.map(() => new Path2D())
+  const edge = Math.min(50, width * 0.12)
+  let count = 0
 
-  for (let y = 0; y < resolution; y++) {
-    for (let x = 0; x < resolution; x++) {
-      const index = y * resolution + x
-      const jitter = random()
-      let intensity: number
+  for (let y = 0; y < rows; y++) {
+    const baseFade = 1 - smoothstep(0.77, 1, y / rows)
+    for (let x = 0; x < columns; x++) {
+      const offset = (y * columns + x) * 4
+      const alpha = data[offset + 3]
+      if (alpha < 20) continue
 
-      if (source) {
-        if (source.background[index]) continue
-        const luminance = source.luma[index]
-        const contrast = Math.abs(luminance - (source.luma[index + 1] ?? luminance))
-          + Math.abs(luminance - (source.luma[index + resolution] ?? luminance))
-        intensity = Math.min(1, Math.pow(luminance, 1.45) * 1.15 + contrast * 0.42)
-        intensity *= Math.min(1, (1 - y / resolution) * 3.4)
-        if (intensity < 0.035 || jitter > 0.4 + intensity) continue
-      } else {
-        // When the asset is unavailable, draw an abstract wave of dust.
-        const wave = Math.sin(x / resolution * Math.PI * 3.2) * resolution * 0.19
-        const distance = Math.abs(y - resolution / 2 - wave)
-        intensity = Math.max(0, 1 - distance / (resolution * 0.16)) * jitter
-        if (intensity < 0.14) continue
-      }
+      const px = left + (x + 0.18 + random() * 0.58) * step
+      const py = top + (y + 0.18 + random() * 0.58) * step
+      const sourceEdge = smoothstep(0, 0.09, Math.min(x, columns - 1 - x) / columns)
+      const sideFade = sourceEdge * smoothstep(5, edge, px) * smoothstep(5, edge, width - px)
+      const fade = baseFade * sideFade * alpha / 255
+      const luma = Math.min(1.7, Math.max(0, (data[offset] - black) / (white - black)))
+      // Lift the dark hair and compress the brightest lens reflections into a soft shoulder.
+      const lifted = luma ** 0.82
+      const rolled = lifted > 0.63 ? 0.63 + 0.27 * (1 - Math.exp(-(lifted - 0.63) / 0.29)) : lifted
+      const intensity = (0.12 + rolled * 0.88) * (0.4 + fade * 0.6)
+      if (random() > (0.82 + intensity * 0.2) * fade) continue
 
-      const bucket = Math.min(tones.length - 1, Math.floor(intensity * tones.length))
-      field[bucket].push({
-        x: left + (x + random() * 0.84) * step,
-        y: top + (y + random() * 0.84) * step,
-        dustX: random() * width,
-        dustY: random() * height,
-        size: Math.max(0.66, Math.min(2.55, step * (0.13 + intensity * 0.23 + random() * 0.1))),
-      })
+      const tone = Math.min(colors.length - 1, Math.floor(intensity * colors.length))
+      const dot = Math.max(0.72, step * (0.22 + intensity * 0.49 + random() * 0.14))
+      groups[tone].rect(px, py, dot, dot)
+      count++
     }
   }
-  return field
+
+  groups.forEach((group, index) => {
+    context.fillStyle = colors[index]
+    context.fill(group)
+  })
+  canvas.dataset.particles = String(count)
 }
 
-export function PortraitParticles({ energy, visible, reduced }: PortraitParticlesProps) {
+export function PortraitParticles({ visible }: { visible: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -143,141 +122,27 @@ export function PortraitParticles({ energy, visible, reduced }: PortraitParticle
     if (!context) return
 
     const image = new Image()
-    const wordmark = canvas.parentElement?.querySelector<HTMLElement>('.hero-portfolio')
-    const pointer = { x: -1000, y: -1000, strength: 0, inside: false }
-    const start = performance.now()
-    let source: HTMLImageElement | null = null
-    let field: ParticleField = []
-    let width = 0
-    let height = 0
-    let dpr = 1
-    let framing: PortraitFraming = { safeTop: 0, eyeLine: 0 }
-    let settled = false
-    let active = typeof IntersectionObserver === 'undefined'
     let frame = 0
 
-    function draw(now: number) {
-      if (!context) return
-      const progress = Math.min(1, Math.max(0, (now - start - 140) / 1400))
-      const converge = reduced ? 1 : progress * progress * (3 - 2 * progress)
-      const spread = reduced ? 0 : Math.max(1 - converge, Math.min(1, Math.max(0, energy.current)))
-      const pull = 1 - spread
-      const tide = reduced ? 0 : Math.sin(now * 0.0014) * 1.65 * pull
-      const cursorRadius = 112
-      pointer.strength += ((pointer.inside ? 1 : 0) - pointer.strength) * 0.13
-      context.clearRect(0, 0, width, height)
-      context.globalAlpha = 0.98 * pull + (0.3 + converge * 0.16) * spread
-
-      for (let tone = 0; tone < field.length; tone++) {
-        context.fillStyle = portraitColors[tone]
-        for (const particle of field[tone]) {
-          let x = particle.x * pull + particle.dustX * spread
-          let y = particle.y * pull + particle.dustY * spread
-          const dx = x - pointer.x
-          const dy = y - pointer.y
-          const distance = dx * dx + dy * dy
-          if (distance < cursorRadius * cursorRadius) {
-            const influence = (1 - distance / (cursorRadius * cursorRadius)) * pointer.strength * pull * 0.27
-            x += dx * influence
-            y += dy * influence
-          }
-
-          x += (x - width / 2) / width * tide
-          y += (y - height / 2) / height * tide
-          const dot = particle.size * (0.67 + pull * 0.33)
-          context.fillRect(x, y, dot, dot)
-        }
-      }
-      context.globalAlpha = 1
-    }
-
-    function tick(time: number) {
-      frame = requestAnimationFrame(tick)
-      draw(time)
-    }
-
-    function sync() {
+    const schedulePaint = () => {
       if (frame) cancelAnimationFrame(frame)
-      frame = 0
-      if (!settled || !active || document.hidden || !width || !height) return
-      if (reduced) draw(performance.now())
-      else frame = requestAnimationFrame(tick)
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        if (image.naturalWidth) paintPortrait(canvas, context, image)
+      })
     }
 
-    function sizeCanvas() {
-      if (!canvas || !context) return
-      const nextWidth = canvas.clientWidth
-      const nextHeight = canvas.clientHeight
-      const nextDpr = Math.min(window.devicePixelRatio || 1, 1.75)
-      if (!nextWidth || !nextHeight) return
-      if (nextWidth === width && nextHeight === height && nextDpr === dpr) return
-      width = nextWidth
-      height = nextHeight
-      dpr = nextDpr
-      const navHeight = Number.parseFloat(getComputedStyle(canvas).getPropertyValue('--nav-height')) || 0
-      const preferredEyeLine = height * 0.455
-      const wordmarkCapTop = wordmark
-        ? wordmark.getBoundingClientRect().top - canvas.getBoundingClientRect().top
-          + Number.parseFloat(getComputedStyle(wordmark).fontSize) * 0.08
-        : preferredEyeLine + 10
-      framing = { safeTop: navHeight + 12, eyeLine: Math.min(preferredEyeLine, wordmarkCapTop - 10) }
-      canvas.width = Math.round(width * dpr)
-      canvas.height = Math.round(height * dpr)
-      context.setTransform(dpr, 0, 0, dpr, 0, 0)
-      if (settled) field = buildField(width, height, source, framing)
-      sync()
-    }
-
-    function pointerMove(event: PointerEvent) {
-      if (!active || !canvas || event.pointerType === 'touch') return
-      const bounds = canvas.getBoundingClientRect()
-      pointer.x = event.clientX - bounds.left
-      pointer.y = event.clientY - bounds.top
-      pointer.inside = pointer.x >= 0 && pointer.x <= width && pointer.y >= 0 && pointer.y <= height
-    }
-
-    function pointerLeave() {
-      pointer.inside = false
-    }
-
-    function load(photograph: HTMLImageElement | null) {
-      source = photograph
-      field = buildField(width, height, source, framing)
-      settled = true
-      sync()
-    }
-
-    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(sizeCanvas)
-    const intersection = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(([entry]) => {
-      active = entry.isIntersecting
-      sync()
-    })
-    resize?.observe(canvas)
-    intersection?.observe(canvas)
-    window.addEventListener('resize', sizeCanvas, { passive: true })
-    document.addEventListener('visibilitychange', sync)
-    if (!reduced) {
-      window.addEventListener('pointermove', pointerMove, { passive: true })
-      document.documentElement.addEventListener('pointerleave', pointerLeave)
-    }
-
-    sizeCanvas()
-    image.onload = () => load(image)
-    image.onerror = () => load(null)
+    const resize = new ResizeObserver(schedulePaint)
+    resize.observe(canvas)
+    image.onload = schedulePaint
     image.src = portraitUrl
 
     return () => {
+      resize.disconnect()
+      image.onload = null
       if (frame) cancelAnimationFrame(frame)
-      resize?.disconnect()
-      intersection?.disconnect()
-      image.onload = image.onerror = null
-      window.removeEventListener('resize', sizeCanvas)
-      window.removeEventListener('pointermove', pointerMove)
-      document.documentElement.removeEventListener('pointerleave', pointerLeave)
-      document.removeEventListener('visibilitychange', sync)
-      context.clearRect(0, 0, width, height)
     }
-  }, [energy, reduced, visible])
+  }, [visible])
 
   return <canvas ref={canvasRef} className="portrait-canvas" aria-hidden="true" />
 }

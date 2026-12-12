@@ -1,0 +1,75 @@
+/* Cores, tipografia e movimento compartilhados pelo portfólio. */
+:root {
+  /* Cor */
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-raised: #111111;
+  --hairline: rgba(255, 255, 255, 0.10);
+  --hairline-strong: rgba(255, 255, 255, 0.28);
+  --ink: #ffffff;
+  --ink-soft: #a3a3a3;
+  --ink-muted: #525252;
+
+  /* Tipografia */
+  --font-editorial: "Plus Jakarta Sans Variable", Arial, sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", Arial, sans-serif;
+  --font-technical: "JetBrains Mono Variable", ui-monospace, Menlo, Consolas, monospace;
+  --font-sans: "Inter Variable", Inter, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --text-lead: clamp(1.05rem, 1.5vw, 1.35rem);
+  --text-body: clamp(0.9375rem, 1.1vw, 1.0625rem);
+  --text-meta: 0.75rem;
+  --tracking-display: -0.045em;
+  --tracking-mono: 0.14em;
+
+  /* Forma e espaço */
+  --radius-sm: 10px;
+  --nav-height: 64px;
+  --gutter: clamp(20px, 5.4vw, 96px);
+
+  /* Movimento */
+  --ease-editorial: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard: cubic-bezier(0.2, 0.75, 0.2, 1);
+}
+
+@media (max-width: 700px) {
+  :root { --nav-height: 58px; }
+}
+
+/* Utilitários de movimento compartilhados */
+.mask-line { padding-block: 0.06em; margin-block: -0.06em; }
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-weight: 500;
+  letter-spacing: var(--tracking-mono);
+  text-transform: uppercase;
+}
+.eyebrow b { color: var(--ink); font-weight: 500; }
+
+.magnetic { display: inline-flex; will-change: transform; }
+
+.spotlight-host { position: relative; isolation: isolate; overflow: clip; }
+.spotlight {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: var(--spotlight-size, 520px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgb(255 255 255 / 10%) 0%, rgb(255 255 255 / 5%) 34%, transparent 68%);
+  opacity: var(--spotlight-on, 0);
+  transform: translate3d(calc(var(--sx, -999) * 1px - 50%), calc(var(--sy, -999) * 1px - 50%), 0);
+  transition: opacity 320ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight { display: none; }
+}

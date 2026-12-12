@@ -1,9 +1,8 @@
 .site-header {
-  --nav-accent: #38bdf8;
   position: fixed;
   z-index: 30;
   inset: 0 0 auto;
-  color: #f4f3f0;
+  color: var(--ink);
   background: rgb(0 0 0 / 88%);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(16px);
@@ -35,7 +34,7 @@
   white-space: nowrap;
 }
 
-.wordmark span { color: var(--nav-accent); }
+.wordmark span { color: var(--ink); }
 
 .site-nav-links {
   display: flex;
@@ -48,7 +47,7 @@
   display: flex;
   min-height: 44px;
   align-items: center;
-  color: #bfc4ce;
+  color: var(--ink-soft);
   font-size: 12px;
   font-weight: 560;
   white-space: nowrap;
@@ -62,7 +61,7 @@
   position: absolute;
   inset: auto 0 7px;
   height: 1px;
-  background: var(--nav-accent);
+  background: var(--ink);
   content: "";
   transform: scaleX(0);
   transition: transform 220ms ease;
@@ -91,7 +90,7 @@
     padding: 6px 16px;
     border: 1px solid var(--line);
     border-radius: 12px;
-    background: #181e29;
+    background: var(--surface-raised);
   }
 
   .site-nav-links[data-open="true"] { display: grid; }

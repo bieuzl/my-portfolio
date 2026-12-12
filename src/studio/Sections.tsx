@@ -116,7 +116,7 @@ export function About() {
           {manifesto.split(' ').map((word, index) => <span key={index} className="manifesto-word" aria-hidden="true">{word}{' '}</span>)}
         </p>
         <div className="about-layout">
-          <img className="about-portrait" src={portrait} width="600" height="600" loading="lazy" decoding="async" alt="Retrato de Gabriel de França Castro" />
+          <img className="about-portrait" src={portrait} width="1179" height="1864" loading="lazy" decoding="async" alt="Retrato de Gabriel de França Castro" />
           <div className="about-copy">
             <h2 id="about-title">MEU TRABALHO VIVE NA INTERSEÇÃO ENTRE INTELIGÊNCIA ARTIFICIAL, ARQUITETURA E EXECUÇÃO PRÁTICA.</h2>
             <p>Sou Gabriel de França Castro, de São Paulo, estudante de Análise e Desenvolvimento de Sistemas na Faculdade Impacta. Foco na construção de soluções com IA Generativa, engenharia de agentes, sistemas multiagentes e automação aplicada.</p>

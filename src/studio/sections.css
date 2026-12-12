@@ -157,7 +157,8 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1;
+  max-width: 430px;
+  justify-self: center;
   border-radius: 10px;
   object-fit: cover;
   object-position: top;
@@ -265,7 +266,6 @@
   .experience-steps { margin-top: 22px; }
   .experience-step { min-height: 0; }
   .about-layout { grid-template-columns: minmax(0, 1fr); }
-  .about-portrait { max-width: 480px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

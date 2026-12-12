@@ -215,11 +215,11 @@ for (const [width, height] of viewports) {
     await expect(portraitImage).toHaveCSS('object-position', '50% 0%')
     const imageGeometry = await portraitImage.evaluate((node: HTMLImageElement) => ({
       loaded: node.complete && node.naturalWidth > 0,
-      originalRatio: node.naturalWidth / node.naturalHeight,
-      renderedRatio: node.clientWidth / node.clientHeight,
+      expectedHeight: node.clientWidth * node.naturalHeight / node.naturalWidth,
+      renderedHeight: node.clientHeight,
     }))
     expect(imageGeometry.loaded).toBe(true)
-    expect(imageGeometry.renderedRatio).toBe(imageGeometry.originalRatio)
+    expect(Math.abs(imageGeometry.renderedHeight - imageGeometry.expectedHeight)).toBeLessThan(1)
     if (width === 320 || width === 1440) await assertMonochrome(page, await capture(page, info, `sobre-${width}`))
 
     await showSection(page, '#stack')

@@ -104,11 +104,15 @@ function createParticles(image: PortraitImage, { width, height, navHeight }: Por
   const portraitHeight = portraitWidth / aspect
   const top = safeTop + Math.min(24, (floor - safeTop - portraitHeight) * 0.43)
   const left = (width - portraitWidth) / 2
-  const columns = Math.round(clamp(portraitWidth / 2.24, 80, 258))
+  const columns = Math.round(clamp(portraitWidth / 2.12, 80, 268))
   const rows = Math.round(columns / aspect)
   const step = portraitWidth / columns
   const stepY = portraitHeight / rows
-  const sample = samplePortrait(image, columns, rows, makeSample)
+  // Read the photograph at the actual jittered positions, including sub-cell detail.
+  const resolution = 3
+  const sampleWidth = columns * resolution
+  const sampleHeight = rows * resolution
+  const sample = samplePortrait(image, sampleWidth, sampleHeight, makeSample)
   if (!sample) return []
 
   const { data, luma, matte, black, white } = sample
@@ -126,27 +130,33 @@ function createParticles(image: PortraitImage, { width, height, navHeight }: Por
     // The photographed jacket meets the left edge of the source. Feather only that edge.
     const sleeve = smoothstep(0.43, 0.49, portraitY)
     const sleeveFeather = 0.052 + 0.055 * smoothstep(0.51, 0.89, portraitY)
-    const above = Math.max(0, y - 1) * columns
-    const below = Math.min(rows - 1, y + 1) * columns
     for (let x = 0; x < columns; x++) {
-      const i = y * columns + x
+      const px = x + 0.5 + (random() - 0.5) * 0.9
+      const py = y + 0.5 + (random() - 0.5) * 0.9
+      const sx = Math.floor(px * resolution)
+      const sy = Math.floor(py * resolution)
+      const row = sy * sampleWidth
+      const i = row + sx
       const alpha = data[i * 4 + 3] / 255
       if (alpha < 0.08) continue
 
-      const homeX = left + (x + 0.5 + (random() - 0.5) * 0.9) * step
-      const homeY = top + (y + 0.5 + (random() - 0.5) * 0.9) * stepY
+      const homeX = left + px * step
+      const homeY = top + py * stepY
       const fade = baseFade * alpha
 
-      // Sobel on premultiplied luminance keeps the cutout and the features in the same gradient.
-      const prev = Math.max(0, x - 1), next = Math.min(columns - 1, x + 1)
-      const lt = matte[above + prev], ct = matte[above + x], rt = matte[above + next]
-      const lm = matte[y * columns + prev], rm = matte[y * columns + next]
-      const lb = matte[below + prev], cb = matte[below + x], rb = matte[below + next]
+      // Evaluate local contrast over one particle spacing.
+      const above = Math.max(0, sy - resolution) * sampleWidth
+      const below = Math.min(sampleHeight - 1, sy + resolution) * sampleWidth
+      const prev = Math.max(0, sx - resolution)
+      const next = Math.min(sampleWidth - 1, sx + resolution)
+      const lt = matte[above + prev], ct = matte[above + sx], rt = matte[above + next]
+      const lm = matte[row + prev], rm = matte[row + next]
+      const lb = matte[below + prev], cb = matte[below + sx], rb = matte[below + next]
       const gx = rt + 2 * rm + rb - lt - 2 * lm - lb
       const gy = lb + 2 * cb + rb - lt - 2 * ct - rt
       const edge = Math.min(1, Math.hypot(gx, gy) / 1.8)
       const detail = clamp(matte[i] - (ct + cb + lm + rm) / 4, -0.09, 0.09)
-      const detailStrength = 0.7 + 0.43 * smoothstep(0.65, 1, alpha)
+      const detailStrength = 0.55 + 0.28 * smoothstep(0.65, 1, alpha)
       const level = Math.max(0, (luma[i] + detailStrength * detail - black) / (white - black))
       const contrast = (level + smoothstep(0, 1, level)) / 2
       const inGlasses = x > columns * 0.25 && x < columns * 0.73 && y > rows * 0.30 && y < rows * 0.44
@@ -154,7 +164,7 @@ function createParticles(image: PortraitImage, { width, height, navHeight }: Por
         ? 0.88 + 0.065 * (1 - Math.exp(-(contrast - 0.88) / 0.075))
         : Math.min(contrast, 1)
       const intensity = clamp(0.17 + light * 0.83 + edge * (1 - light) * 0.24, 0, 1)
-      if (random() > fade * Math.min(1, 0.42 + intensity * 0.55 + edge * 0.55)) continue
+      if (random() > fade * Math.min(1, 0.42 + intensity * 0.61 + edge * 0.55)) continue
 
       const angle = scatter() * Math.PI * 2
       const distance = Math.min(width, height) * (0.07 + scatter() * 0.26)

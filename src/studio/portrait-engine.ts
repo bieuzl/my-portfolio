@@ -121,7 +121,11 @@ function createParticles(image: PortraitImage, { width, height, navHeight }: Por
   const reach = Math.min(width * 0.72, height * 0.76)
 
   for (let y = 0; y < rows; y++) {
-    const baseFade = 1 - smoothstep(0.88, 1, (y + 0.5) / rows)
+    const portraitY = (y + 0.5) / rows
+    const baseFade = 1 - smoothstep(0.88, 1, portraitY)
+    // The photographed jacket meets the left edge of the source. Feather only that edge.
+    const sleeve = smoothstep(0.43, 0.49, portraitY)
+    const sleeveFeather = 0.052 + 0.055 * smoothstep(0.51, 0.89, portraitY)
     const above = Math.max(0, y - 1) * columns
     const below = Math.min(rows - 1, y + 1) * columns
     for (let x = 0; x < columns; x++) {
@@ -158,7 +162,8 @@ function createParticles(image: PortraitImage, { width, height, navHeight }: Por
       const direction = Math.atan2(homeY - faceY, homeX - width / 2) + (drift() - 0.5) * 1.12
       const travel = reach * (0.28 + 0.65 * drift())
       const delay = drift() * 0.065
-      const tone = Math.round(intensity * (toneCount - 1))
+      const sleeveTone = 1 - sleeve * (1 - smoothstep(0.006, sleeveFeather, (x + 0.5) / columns))
+      const tone = Math.round(intensity * sleeveTone * (toneCount - 1))
       const size = Math.round(clamp(light ** 1.3 + edge * 0.13, 0, 1) * (radiusCount - 1))
       particles.push({
         homeX,

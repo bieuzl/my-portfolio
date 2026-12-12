@@ -23,8 +23,10 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
     let frame = 0
     let needsLayout = true
     let layout: PortraitLayout | undefined
+    let heroTop = 0
     let pointer: PortraitPointer | null = null
     let sentPointer: PortraitPointer | null = null
+    let sentProgress = 0
 
     function send(command: PortraitCommand, transfer: Transferable[] = []) {
       worker?.postMessage(command, transfer)
@@ -49,6 +51,7 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
         if (!width || !height) return
         const navHeight = parseFloat(getComputedStyle(canvas!).getPropertyValue('--nav-height')) || 0
         layout = { width, height, dpr, navHeight }
+        heroTop = hero!.getBoundingClientRect().top + window.scrollY
         needsLayout = false
         send({ type: 'layout', layout, reduced })
         if (!worker && image.naturalWidth) {
@@ -70,11 +73,13 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
         }
         : null
 
-      if (localPointer?.x !== sentPointer?.x || localPointer?.y !== sentPointer?.y) {
-        send({ type: 'pointer', pointer: localPointer })
+      const scrollProgress = reduced ? 0 : Math.min(1, Math.max(0, (window.scrollY - heroTop) / layout.height))
+      if (scrollProgress !== sentProgress || localPointer?.x !== sentPointer?.x || localPointer?.y !== sentPointer?.y) {
+        send({ type: 'motion', pointer: localPointer, scrollProgress })
         sentPointer = localPointer
+        sentProgress = scrollProgress
       }
-      const dirty = scene?.step(time, localPointer)
+      const dirty = scene?.step(time, localPointer, scrollProgress)
       if (scene && dirty) context!.putImageData(scene.buffer, 0, 0, dirty.x, dirty.y, dirty.width, dirty.height)
     }
 

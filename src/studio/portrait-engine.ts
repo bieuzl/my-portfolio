@@ -25,6 +25,14 @@ interface Particle {
   vy: number
   tone: number
   size: number
+  scatterX: number
+  scatterY: number
+  delay: number
+  inverseDuration: number
+  fadeStart: number
+  sizeShift: number
+  drawTone: number
+  drawSize: number
 }
 
 function seededRandom(seed: number) {
@@ -99,8 +107,11 @@ function createParticles(image: PortraitImage, { width, height, navHeight }: Por
   const { data, luma, matte, black, white } = sample
   const random = seededRandom(76139)
   const scatter = seededRandom(19071)
+  const drift = seededRandom(42861)
   const particles: Particle[] = []
   const edgeFade = Math.min(48, width * 0.12)
+  const faceY = top + portraitHeight * 0.43
+  const reach = Math.min(width * 0.72, height * 0.76)
 
   for (let y = 1; y < rows - 1; y++) {
     const baseFade = 1 - smoothstep(0.79, 1, y / rows)
@@ -132,6 +143,11 @@ function createParticles(image: PortraitImage, { width, height, navHeight }: Por
 
       const angle = scatter() * Math.PI * 2
       const distance = Math.min(width, height) * (0.07 + scatter() * 0.26)
+      const direction = Math.atan2(homeY - faceY, homeX - width / 2) + (drift() - 0.5) * 1.12
+      const travel = reach * (0.28 + 0.65 * drift())
+      const delay = drift() * 0.065
+      const tone = Math.round(intensity * (toneCount - 1))
+      const size = Math.round(clamp(light ** 1.3 + edge * 0.13, 0, 1) * (radiusCount - 1))
       particles.push({
         homeX,
         homeY,
@@ -139,8 +155,16 @@ function createParticles(image: PortraitImage, { width, height, navHeight }: Por
         y: converge ? homeY + Math.sin(angle) * distance : homeY,
         vx: 0,
         vy: 0,
-        tone: Math.round(intensity * (toneCount - 1)),
-        size: Math.round(clamp(light ** 1.3 + edge * 0.13, 0, 1) * (radiusCount - 1)),
+        tone,
+        size,
+        scatterX: Math.cos(direction) * travel,
+        scatterY: Math.sin(direction) * travel - reach * 0.1,
+        delay,
+        inverseDuration: 1 / (1 - delay),
+        fadeStart: 0.79 - 0.21 * travel / reach + drift() * 0.04,
+        sizeShift: (drift() - 0.68) * 3,
+        drawTone: tone,
+        drawSize: size,
       })
     }
   }
@@ -185,9 +209,13 @@ export function createPortraitScene(image: PortraitImage, layout: PortraitLayout
   let moving = converge
   let firstFrame = true
   let lastTime = 0
+  let lastProgress = 0
 
-  function step(time: number, pointer: PortraitPointer | null) {
-    if (!firstFrame && !moving && !pointer) {
+  function step(time: number, pointer: PortraitPointer | null, scrollProgress: number) {
+    const scrollChanged = scrollProgress !== lastProgress
+    lastProgress = scrollProgress
+    const mouseStrength = 1 - smoothstep(0.12, 0.5, scrollProgress)
+    if (!firstFrame && !moving && !(pointer && mouseStrength) && !scrollChanged) {
       lastTime = 0
       return
     }
@@ -206,16 +234,26 @@ export function createPortraitScene(image: PortraitImage, layout: PortraitLayout
 
     for (const particle of particles) {
       const { x, y, homeX, homeY } = particle
+      const progress = Math.max(0, scrollProgress - particle.delay) * particle.inverseDuration
+      const spread = progress * (0.62 + 0.38 * progress)
+      const targetX = homeX + particle.scatterX * spread
+      const targetY = homeY + particle.scatterY * spread
       const dx = x - mouseX
       const dy = y - mouseY
-      const repelling = dx * dx + dy * dy < radius * radius
-      if (!firstFrame && !repelling && x === homeX && y === homeY && !particle.vx && !particle.vy) continue
+      const repelling = mouseStrength > 0 && dx * dx + dy * dy < radius * radius
+      if (!firstFrame && !scrollChanged && !repelling && x === targetX && y === targetY && !particle.vx && !particle.vy) continue
 
-      let ax = (homeX - x) * 0.045
-      let ay = (homeY - y) * 0.045
+      if (scrollChanged) {
+        const opacity = (1 - 0.24 * spread) * (1 - smoothstep(particle.fadeStart, 1, scrollProgress))
+        particle.drawTone = Math.round(particle.tone * opacity)
+        particle.drawSize = clamp(Math.round(particle.size + spread * particle.sizeShift), 0, radiusCount - 1)
+      }
+
+      let ax = (targetX - x) * 0.045
+      let ay = (targetY - y) * 0.045
       if (repelling) {
         const distance = Math.hypot(dx, dy)
-        const force = radius * 0.036 * (1 - distance / radius) ** 2
+        const force = mouseStrength * radius * 0.036 * (1 - distance / radius) ** 2
         ax += distance ? dx / distance * force : force
         ay += distance ? dy / distance * force : 0
       }
@@ -225,10 +263,10 @@ export function createPortraitScene(image: PortraitImage, layout: PortraitLayout
       particle.x += particle.vx * dt
       particle.y += particle.vy * dt
 
-      if (!repelling && Math.abs(homeX - particle.x) + Math.abs(homeY - particle.y)
+      if (!repelling && Math.abs(targetX - particle.x) + Math.abs(targetY - particle.y)
           + Math.abs(particle.vx) + Math.abs(particle.vy) < 0.08) {
-        particle.x = homeX
-        particle.y = homeY
+        particle.x = targetX
+        particle.y = targetY
         particle.vx = 0
         particle.vy = 0
       } else {
@@ -256,12 +294,13 @@ export function createPortraitScene(image: PortraitImage, layout: PortraitLayout
 
     for (let y = y0; y < y1; y++) pixels.fill(0, y * stride + x0, y * stride + x1)
 
-    for (const { x, y, tone, size } of particles) {
+    for (const { x, y, drawTone, drawSize } of particles) {
+      if (!drawTone) continue
       const dotX = Math.floor(x * scaleX) - padding
       const dotY = Math.floor(y * scaleY) - padding
       if (dotX + spriteWidth <= x0 || dotX >= x1 || dotY + spriteWidth <= y0 || dotY >= y1) continue
 
-      const stamp = stamps[size * toneCount + tone]
+      const stamp = stamps[drawSize * toneCount + drawTone]
       const startX = Math.max(x0, dotX)
       const endX = Math.min(x1, dotX + spriteWidth)
       const endY = Math.min(y1, dotY + spriteWidth)

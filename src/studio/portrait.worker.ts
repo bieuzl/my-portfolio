@@ -4,7 +4,7 @@ export type PortraitCommand =
   | { type: 'image'; image: ImageBitmap }
   | { type: 'layout'; layout: PortraitLayout; reduced: boolean }
   | { type: 'visibility'; active: boolean }
-  | { type: 'pointer'; pointer: PortraitPointer | null }
+  | { type: 'motion'; pointer: PortraitPointer | null; scrollProgress: number }
   | { type: 'recycle'; buffer: ArrayBuffer }
 
 export type PortraitUpdate =
@@ -19,6 +19,7 @@ let frame = 0
 let inFlight = false
 let recycled: ArrayBuffer | undefined
 let pointer: PortraitPointer | null = null
+let scrollProgress = 0
 let scene: ReturnType<typeof createPortraitScene> | undefined
 let hasDrawn = false
 
@@ -29,7 +30,7 @@ function update(message: PortraitUpdate, transfer: Transferable[] = []) {
 function draw(time: number) {
   frame = requestAnimationFrame(draw)
   if (inFlight) return
-  const dirty = scene?.step(time, pointer)
+  const dirty = scene?.step(time, pointer, scrollProgress)
   if (!dirty || !scene) return
 
   const { x, y, width, height } = dirty
@@ -80,8 +81,9 @@ self.onmessage = ({ data: command }: MessageEvent<PortraitCommand>) => {
         pointer = null
       }
       break
-    case 'pointer':
+    case 'motion':
       pointer = command.pointer
+      scrollProgress = command.scrollProgress
       break
     case 'recycle':
       recycled = command.buffer

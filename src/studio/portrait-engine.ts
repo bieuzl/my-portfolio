@@ -26,6 +26,13 @@ function seededRandom(seed: number) {
   }
 }
 
+function cellJitter(x: number, y: number, seed: number) {
+  let hash = Math.imul(x ^ seed, 0x9e3779b1) ^ Math.imul(y ^ seed, 0x85ebca77)
+  hash = Math.imul(hash ^ (hash >>> 16), 0x7feb352d)
+  hash = Math.imul(hash ^ (hash >>> 15), 0x846ca68b)
+  return (((hash ^ (hash >>> 16)) >>> 0) / 4294967296 - 0.5) * 0.76
+}
+
 export function clamp(value: number, min = 0, max = 1) {
   return Math.min(max, Math.max(min, value))
 }
@@ -42,19 +49,19 @@ export function scatterAmount(scroll: number, delay: number) {
 
 export function samplePortrait(image: PortraitImage, layout: PortraitLayout, makeSample: MakeSample) {
   const { width, height, navHeight, fallback } = layout
-  const safeTop = navHeight + 12
-  const floor = height - Math.max(86, height * 0.12)
+  const safeTop = navHeight + 14
+  const floor = height - Math.min(94, height * 0.12)
+  const gutter = clamp(width * 0.035, 10, 40)
   const aspect = image.width / image.height
-  const portraitWidth = Math.min(width * 1.21, (floor - safeTop) * aspect, 720)
+  const portraitWidth = Math.min(width - 2 * gutter, (floor - safeTop) * aspect, 720)
   if (portraitWidth <= 0) return new Float32Array()
 
   const portraitHeight = portraitWidth / aspect
-  const top = safeTop + (floor - safeTop - portraitHeight) * 0.43
+  const top = safeTop + Math.min(26, (floor - safeTop - portraitHeight) * 0.16)
   const left = (width - portraitWidth) / 2
   const faceY = top + portraitHeight * 0.43
   const reach = Math.min(width * 0.72, height * 0.76)
   const target = width < 640 ? (fallback ? 7500 : 18000) : (fallback ? 12500 : 40000)
-  const visibleFraction = Math.min(1, width / portraitWidth)
 
   function readGrid(columns: number) {
     const rows = Math.round(columns / aspect)
@@ -71,52 +78,59 @@ export function samplePortrait(image: PortraitImage, layout: PortraitLayout, mak
       const red = data[offset]
       const green = data[offset + 1]
       const blue = data[offset + 2]
-      const alpha = data[offset + 3]
-      if (alpha < 25 || (alpha < 245 && green > Math.max(red, blue) + 14)) continue
+      if (data[offset + 3] < 25) continue
       gray[i] = (red * 0.2126 + green * 0.7152 + blue * 0.0722) / 255
-      const x = left + (i % columns + 0.5) * portraitWidth / columns
-      if (x > 2 && x < width - 2) count++
+      count++
     }
     return { rows, columns, data, gray, count }
   }
 
-  const estimate = Math.round(Math.sqrt(target * aspect / (0.68 * visibleFraction)))
+  const estimate = Math.round(Math.sqrt(target * aspect / 0.7))
   const probe = readGrid(estimate)
   if (!probe?.count) return new Float32Array()
   const corrected = Math.round(estimate * Math.sqrt(target / probe.count))
   const { columns, rows, data, gray } = Math.abs(corrected - estimate) < 4 ? probe : readGrid(corrected) ?? probe
   const step = portraitWidth / columns
+  const stepY = portraitHeight / rows
+  const pointSize = clamp(step * 2.65, 1.4, 8.2)
   const random = seededRandom(76139)
   const values = new Float32Array(columns * rows * particleStride)
-  const edgeFade = Math.min(48, width * 0.12)
   const launchRadius = Math.min(width, height)
   let offset = 0
 
-  for (let y = 1; y < rows - 1; y++) {
-    const baseFade = 1 - smoothstep(0.79, 1, y / rows)
-    const rowOffset = y % 2 ? 0.25 : -0.25
-    for (let x = 1; x < columns - 1; x++) {
+  for (let y = 0; y < rows; y++) {
+    const baseFade = 1 - smoothstep(0.88, 1, (y + 0.5) / rows)
+    const above = Math.max(0, y - 1) * columns
+    const below = Math.min(rows - 1, y + 1) * columns
+    for (let x = 0; x < columns; x++) {
       const i = y * columns + x
       const alpha = data[i * 4 + 3]
-      const red = data[i * 4]
-      const green = data[i * 4 + 1]
-      const blue = data[i * 4 + 2]
-      if (alpha < 25 || (alpha < 245 && green > Math.max(red, blue) + 14)) continue
+      if (alpha < 25) continue
 
-      // A lightly jittered grid retains local features without random holes in the skin.
-      const homeX = left + (x + 0.5 + rowOffset + (random() - 0.5) * 0.28) * step
-      const homeY = top + (y + 0.5 + (random() - 0.5) * 0.28) * step
-      const opacity = baseFade * (alpha / 255) * smoothstep(0, 0.09, Math.min(x, columns - 1 - x) / columns)
-        * smoothstep(2, edgeFade, Math.min(homeX, width - homeX))
+      const homeX = left + (x + 0.5 + cellJitter(x, y, 97)) * step
+      const homeY = top + (y + 0.5 + cellJitter(x, y, 193)) * stepY
+      const opacity = baseFade * alpha / 255
       if (opacity < 0.013) continue
 
       const original = gray[i]
-      const neighbors = (gray[i - 1] + gray[i + 1] + gray[i - columns] + gray[i + columns]) / 4
-      const detail = clamp(original - neighbors, -0.12, 0.12) * 0.32
-      const level = clamp((original + detail - 0.015) / 0.77) ** 1.15
-      const light = level > 0.82 ? 0.82 + 0.075 * (1 - Math.exp(-(level - 0.82) / 0.09)) : level
-      const shadowLift = 0.08 * (1 - smoothstep(0.1, 0.38, light))
-      const luma = alpha > 180 ? Math.max(light + shadowLift, 0.13) : light
+      const prev = Math.max(0, x - 1)
+      const next = Math.min(columns - 1, x + 1)
+      const west = gray[y * columns + prev]
+      const east = gray[y * columns + next]
+      const north = gray[above + x]
+      const south = gray[below + x]
+      const detail = clamp(original - (west + east + north + south) / 4, -0.15, 0.15) * 0.4
+      const level = smoothstep(0.025, 0.87, original + detail)
+      let luma = level > 0.94 ? 0.94 + (level - 0.94) * 0.7 : level
+      if (alpha > 160 && original < 0.28) {
+        const nw = gray[above + prev], ne = gray[above + next]
+        const sw = gray[below + prev], se = gray[below + next]
+        const gx = ne + 2 * east + se - nw - 2 * west - sw
+        const gy = sw + 2 * south + se - nw - 2 * north - ne
+        const edge = clamp(Math.hypot(gx, gy) * 0.12, 0, 0.085)
+        const lift = 1 - smoothstep(0.18, 0.28, original)
+        luma = Math.max(luma, 0.17 + 0.07 * smoothstep(0.04, 0.23, original) * lift) + edge * lift
+      }
 
       const angle = random() * Math.PI * 2
       const distance = launchRadius * (0.14 + random() * 0.44)
@@ -135,7 +149,7 @@ export function samplePortrait(image: PortraitImage, layout: PortraitLayout, mak
       values[offset++] = Math.sin(direction) * travel - reach * 0.1
       values[offset++] = luma
       values[offset++] = opacity
-      values[offset++] = clamp(2.08 + 0.18 * light + (random() - 0.5) * 0.14, 1.2, 2.2)
+      values[offset++] = pointSize
       values[offset++] = entryDelay
       values[offset++] = scrollDelay
       values[offset++] = fadeStart

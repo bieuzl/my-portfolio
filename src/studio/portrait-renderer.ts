@@ -41,7 +41,7 @@ const fragmentSource = `
   varying float vLuma;
   varying float vAlpha;
   void main() {
-    float coverage = 1.0 - smoothstep(0.40, 0.50, length(gl_PointCoord - vec2(0.5)));
+    float coverage = 1.0 - smoothstep(0.21, 0.50, length(gl_PointCoord - vec2(0.5)));
     float alpha = vAlpha * coverage;
     gl_FragColor = vec4(vec3(vLuma) * alpha, alpha);
   }
@@ -140,7 +140,7 @@ export function createCanvasPortrait(context: CanvasRenderingContext2D): Portrai
       const gray = Math.round(tone * 255 / (tones - 1))
       const x = (tone + 0.5) * tile
       const y = tile / 2
-      const gradient = brush.createRadialGradient(x, y, tile * 0.4, x, y, tile / 2)
+      const gradient = brush.createRadialGradient(x, y, tile * 0.21, x, y, tile / 2)
       gradient.addColorStop(0, `rgb(${gray}, ${gray}, ${gray})`)
       gradient.addColorStop(1, `rgb(${gray}, ${gray}, ${gray}, 0)`)
       brush.fillStyle = gradient

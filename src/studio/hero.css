@@ -29,14 +29,6 @@
   pointer-events: none;
 }
 
-.portrait-canvas[data-particles] {
-  animation: portrait-in 650ms ease-out;
-}
-
-@keyframes portrait-in {
-  from { opacity: 0; }
-}
-
 .hero-impact {
   position: absolute;
   top: calc(50% + var(--hero-display-size) * 0.48);
@@ -72,6 +64,7 @@
   z-index: 1;
   text-align: center;
   perspective: 80rem;
+  pointer-events: none;
 }
 
 .hero-copy {
@@ -172,7 +165,7 @@
   animation: hero-annotation-in 550ms 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-.hero-scroll-label { padding-left: 0.16em; white-space: nowrap; }
+.hero-scroll-label { padding-left: 0.16em; white-space: nowrap; pointer-events: none; }
 
 .hero-scroll-line {
   position: relative;
@@ -180,6 +173,7 @@
   width: 1px;
   height: clamp(28px, 5.5svh, 52px);
   overflow: hidden;
+  pointer-events: none;
   background: var(--hairline-strong);
 }
 
@@ -203,7 +197,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .portrait-canvas[data-particles],
   .hero-role,
   .hero-scroll { animation: none; }
   .hero-scroll-line i { animation: none; transform: none; }

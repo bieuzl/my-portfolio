@@ -1,0 +1,281 @@
+export interface PortraitLayout {
+  width: number
+  height: number
+  dpr: number
+  navHeight: number
+}
+
+export interface PortraitPointer {
+  x: number
+  y: number
+}
+
+type PortraitImage = ImageBitmap | HTMLImageElement
+type MakeSample = (width: number, height: number) => CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null
+
+const toneCount = 48
+const radiusCount = 9
+
+interface Particle {
+  homeX: number
+  homeY: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  tone: number
+  size: number
+}
+
+function seededRandom(seed: number) {
+  return () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value))
+}
+
+function smoothstep(edge0: number, edge1: number, value: number) {
+  const t = clamp((value - edge0) / (edge1 - edge0), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+function samplePortrait(image: PortraitImage, columns: number, rows: number, makeSample: MakeSample) {
+  const context = makeSample(columns, rows)
+  if (!context) return null
+
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(image, 0, 0, columns, rows)
+  const { data } = context.getImageData(0, 0, columns, rows)
+  const luma = new Float32Array(columns * rows)
+  const matte = new Float32Array(luma.length)
+  const histogram = new Uint32Array(256)
+  let count = 0
+
+  for (let i = 0; i < luma.length; i++) {
+    const offset = i * 4
+    const alpha = data[offset + 3]
+    const light = data[offset] * 0.2126 + data[offset + 1] * 0.7152 + data[offset + 2] * 0.0722
+    luma[i] = light / 255
+    matte[i] = luma[i] * alpha / 255
+    if (alpha < 128) continue
+    histogram[Math.round(light)]++
+    count++
+  }
+
+  const percentile = (fraction: number) => {
+    let seen = 0
+    for (let level = 0; level < histogram.length; level++) {
+      seen += histogram[level]
+      if (seen >= count * fraction) return level / 255
+    }
+    return 1
+  }
+
+  const black = percentile(0.025)
+  const white = Math.max(black + 0.05, percentile(0.997))
+  return { data, luma, matte, black, white }
+}
+
+function createParticles(image: PortraitImage, { width, height, navHeight }: PortraitLayout, converge: boolean, makeSample: MakeSample) {
+  const safeTop = navHeight + 12
+  const floor = height - Math.max(86, height * 0.12)
+  const aspect = image.width / image.height
+  const portraitWidth = Math.min(width * 1.21, (floor - safeTop) * aspect, 720)
+  if (portraitWidth <= 0) return []
+
+  const portraitHeight = portraitWidth / aspect
+  const top = safeTop + (floor - safeTop - portraitHeight) * 0.43
+  const left = (width - portraitWidth) / 2
+  const columns = Math.round(clamp(portraitWidth / 2.38, 80, 258))
+  const rows = Math.round(columns / aspect)
+  const step = portraitWidth / columns
+  const sample = samplePortrait(image, columns, rows, makeSample)
+  if (!sample) return []
+
+  const { data, luma, matte, black, white } = sample
+  const random = seededRandom(76139)
+  const scatter = seededRandom(19071)
+  const particles: Particle[] = []
+  const edgeFade = Math.min(48, width * 0.12)
+
+  for (let y = 1; y < rows - 1; y++) {
+    const baseFade = 1 - smoothstep(0.79, 1, y / rows)
+    for (let x = 1; x < columns - 1; x++) {
+      const i = y * columns + x
+      const alpha = data[i * 4 + 3] / 255
+      if (alpha < 0.08) continue
+
+      const homeX = left + (x + 0.5 + (random() - 0.5) * 0.26) * step
+      const homeY = top + (y + 0.5 + (random() - 0.5) * 0.26) * step
+      if (homeX < 0 || homeX > width) continue
+
+      const fade = baseFade * alpha * smoothstep(0, 0.09, Math.min(x, columns - 1 - x) / columns)
+        * smoothstep(2, edgeFade, Math.min(homeX, width - homeX))
+
+      // Sobel on premultiplied luminance keeps the cutout and the features in the same gradient.
+      const lt = matte[i - columns - 1], ct = matte[i - columns], rt = matte[i - columns + 1]
+      const lm = matte[i - 1], rm = matte[i + 1]
+      const lb = matte[i + columns - 1], cb = matte[i + columns], rb = matte[i + columns + 1]
+      const gx = rt + 2 * rm + rb - lt - 2 * lm - lb
+      const gy = lb + 2 * cb + rb - lt - 2 * ct - rt
+      const edge = Math.min(1, Math.hypot(gx, gy) / 1.8)
+      const detail = clamp(matte[i] - (ct + cb + lm + rm) / 4, -0.09, 0.09)
+      const level = Math.max(0, (luma[i] + 0.7 * detail - black) / (white - black))
+      const contrast = (level + smoothstep(0, 1, level)) / 2
+      const light = contrast > 0.92 ? 0.92 + 0.08 * (1 - Math.exp(-(contrast - 0.92) / 0.075)) : contrast
+      const intensity = clamp(0.135 + light * 0.865 + edge * (1 - light) * 0.24, 0, 1)
+      if (random() > fade * Math.min(1, 0.42 + intensity * 0.55 + edge * 0.55)) continue
+
+      const angle = scatter() * Math.PI * 2
+      const distance = Math.min(width, height) * (0.07 + scatter() * 0.26)
+      particles.push({
+        homeX,
+        homeY,
+        x: converge ? homeX + Math.cos(angle) * distance : homeX,
+        y: converge ? homeY + Math.sin(angle) * distance : homeY,
+        vx: 0,
+        vy: 0,
+        tone: Math.round(intensity * (toneCount - 1)),
+        size: Math.round(clamp(light ** 1.3 + edge * 0.13, 0, 1) * (radiusCount - 1)),
+      })
+    }
+  }
+
+  return particles
+}
+
+function createSprites(dpr: number) {
+  const padding = Math.ceil(1.55 * dpr + 0.5)
+  const width = padding * 2 + 1
+  const pixels: Uint32Array[] = []
+
+  for (let size = 0; size < radiusCount; size++) {
+    const radius = (0.75 + 0.8 * size / (radiusCount - 1)) * dpr
+    const coverage = new Float32Array(width * width)
+    for (let y = -padding; y <= padding; y++) {
+      for (let x = -padding; x <= padding; x++) {
+        coverage[(y + padding) * width + x + padding] = clamp(radius + 0.5 - Math.hypot(x, y), 0, 1)
+      }
+    }
+
+    for (let tone = 0; tone < toneCount; tone++) {
+      const gray = tone * 255 / (toneCount - 1)
+      pixels.push(Uint32Array.from(coverage, opacity => {
+        const alpha = Math.round(opacity * gray)
+        return alpha ? (alpha << 24) | 0x00ffffff : 0
+      }))
+    }
+  }
+
+  return { padding, width, pixels }
+}
+
+export function createPortraitScene(image: PortraitImage, layout: PortraitLayout, converge: boolean, makeSample: MakeSample) {
+  const { width, height, dpr } = layout
+  const buffer = new ImageData(Math.round(width * dpr), Math.round(height * dpr))
+  const scaleX = buffer.width / width
+  const scaleY = buffer.height / height
+  const pixels = new Uint32Array(buffer.data.buffer)
+  const particles = createParticles(image, layout, converge, makeSample)
+  const sprites = createSprites(dpr)
+  let moving = converge
+  let firstFrame = true
+  let lastTime = 0
+
+  function step(time: number, pointer: PortraitPointer | null) {
+    if (!firstFrame && !moving && !pointer) {
+      lastTime = 0
+      return
+    }
+
+    const mouseX = pointer?.x ?? -Infinity
+    const mouseY = pointer?.y ?? -Infinity
+    const radius = clamp(width * 0.13, 44, 154)
+    const dt = lastTime ? clamp((time - lastTime) / (1000 / 60), 0.25, 1.5) : 1
+    lastTime = time
+    const damping = 0.81 ** dt
+    let left = width
+    let right = 0
+    let top = height
+    let bottom = 0
+    moving = false
+
+    for (const particle of particles) {
+      const { x, y, homeX, homeY } = particle
+      const dx = x - mouseX
+      const dy = y - mouseY
+      const repelling = dx * dx + dy * dy < radius * radius
+      if (!firstFrame && !repelling && x === homeX && y === homeY && !particle.vx && !particle.vy) continue
+
+      let ax = (homeX - x) * 0.045
+      let ay = (homeY - y) * 0.045
+      if (repelling) {
+        const distance = Math.hypot(dx, dy)
+        const force = radius * 0.036 * (1 - distance / radius) ** 2
+        ax += distance ? dx / distance * force : force
+        ay += distance ? dy / distance * force : 0
+      }
+
+      particle.vx = (particle.vx + ax * dt) * damping
+      particle.vy = (particle.vy + ay * dt) * damping
+      particle.x += particle.vx * dt
+      particle.y += particle.vy * dt
+
+      if (!repelling && Math.abs(homeX - particle.x) + Math.abs(homeY - particle.y)
+          + Math.abs(particle.vx) + Math.abs(particle.vy) < 0.08) {
+        particle.x = homeX
+        particle.y = homeY
+        particle.vx = 0
+        particle.vy = 0
+      } else {
+        moving = true
+      }
+
+      left = Math.min(left, x, particle.x)
+      right = Math.max(right, x, particle.x)
+      top = Math.min(top, y, particle.y)
+      bottom = Math.max(bottom, y, particle.y)
+    }
+
+    firstFrame = false
+    if (left > right || top > bottom) return
+
+    // Rebuild only the affected rectangle. Keeping the same blend for every dot
+    // makes a partial redraw identical to a full portrait at the same positions.
+    const { padding, width: spriteWidth, pixels: stamps } = sprites
+    const stride = buffer.width
+    const x0 = Math.max(0, Math.floor(left * scaleX) - padding - 1)
+    const y0 = Math.max(0, Math.floor(top * scaleY) - padding - 1)
+    const x1 = Math.min(stride, Math.ceil(right * scaleX) + padding + 1)
+    const y1 = Math.min(buffer.height, Math.ceil(bottom * scaleY) + padding + 1)
+    if (x0 >= x1 || y0 >= y1) return
+
+    for (let y = y0; y < y1; y++) pixels.fill(0, y * stride + x0, y * stride + x1)
+
+    for (const { x, y, tone, size } of particles) {
+      const dotX = Math.floor(x * scaleX) - padding
+      const dotY = Math.floor(y * scaleY) - padding
+      if (dotX + spriteWidth <= x0 || dotX >= x1 || dotY + spriteWidth <= y0 || dotY >= y1) continue
+
+      const stamp = stamps[size * toneCount + tone]
+      const startX = Math.max(x0, dotX)
+      const endX = Math.min(x1, dotX + spriteWidth)
+      const endY = Math.min(y1, dotY + spriteWidth)
+      for (let row = Math.max(y0, dotY); row < endY; row++) {
+        let source = (row - dotY) * spriteWidth + startX - dotX
+        let target = row * stride + startX
+        const end = row * stride + endX
+        for (; target < end; source++, target++) {
+          if (stamp[source] > pixels[target]) pixels[target] = stamp[source]
+        }
+      }
+    }
+    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
+  }
+
+  return { buffer, count: particles.length, step }
+}

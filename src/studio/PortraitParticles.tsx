@@ -1,148 +1,159 @@
 import { useEffect, useRef } from 'react'
+import { preload } from 'react-dom'
 import portraitUrl from '../assets/gabriel-particles.png'
+import { createPortraitScene, type PortraitLayout, type PortraitPointer } from './portrait-engine'
+import type { PortraitCommand, PortraitUpdate } from './portrait.worker'
 
-const tones = [51, 65, 81, 100, 121, 144, 169, 192]
-const colors = tones.map(tone => `rgb(${tone}, ${tone}, ${tone})`)
-
-function seededRandom(seed: number) {
-  return () => {
-    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
-    return seed / 4294967296
-  }
-}
-
-function smoothstep(edge0: number, edge1: number, value: number) {
-  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)))
-  return t * t * (3 - 2 * t)
-}
-
-function samplePortrait(image: HTMLImageElement, columns: number, rows: number) {
-  const sample = document.createElement('canvas')
-  sample.width = columns
-  sample.height = rows
-  const context = sample.getContext('2d')
-  if (!context) return null
-
-  context.drawImage(image, 0, 0, columns, rows)
-  const { data } = context.getImageData(0, 0, columns, rows)
-  const histogram = new Uint32Array(256)
-  let count = 0
-  for (let offset = 0; offset < data.length; offset += 4) {
-    if (data[offset + 3] < 20) continue
-    histogram[data[offset]]++
-    count++
-  }
-
-  const percentile = (fraction: number) => {
-    let seen = 0
-    for (let level = 0; level < histogram.length; level++) {
-      seen += histogram[level]
-      if (seen >= count * fraction) return level
-    }
-    return 255
-  }
-
-  const black = percentile(0.03)
-  const white = Math.max(black + 12, percentile(0.985))
-  return { data, black, white }
-}
-
-function paintPortrait(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D, image: HTMLImageElement) {
-  const width = canvas.clientWidth
-  const height = canvas.clientHeight
-  if (!width || !height) return
-
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.75)
-  canvas.width = Math.round(width * dpr)
-  canvas.height = Math.round(height * dpr)
-  context.setTransform(dpr, 0, 0, dpr, 0, 0)
-
-  const navHeight = Number.parseFloat(getComputedStyle(canvas).getPropertyValue('--nav-height'))
-  const safeTop = navHeight + 14
-  const floor = height - Math.max(86, height * 0.12)
-  const aspect = image.naturalWidth / image.naturalHeight
-  const portraitWidth = Math.min(width * 1.21, (floor - safeTop) * aspect, 690)
-  if (portraitWidth <= 0) return
-
-  const portraitHeight = portraitWidth / aspect
-  const top = safeTop + (floor - safeTop - portraitHeight) * 0.43
-  const left = (width - portraitWidth) * 0.5
-  const columns = Math.round(Math.max(105, Math.min(238, portraitWidth / 2.75)))
-  const rows = Math.round(columns / aspect)
-  const step = portraitWidth / columns
-  const sample = samplePortrait(image, columns, rows)
-  if (!sample) return
-
-  const { data, black, white } = sample
-  const random = seededRandom(76139)
-  const groups: Path2D[] = colors.map(() => new Path2D())
-  const edge = Math.min(50, width * 0.12)
-  let count = 0
-
-  for (let y = 0; y < rows; y++) {
-    const baseFade = 1 - smoothstep(0.77, 1, y / rows)
-    for (let x = 0; x < columns; x++) {
-      const offset = (y * columns + x) * 4
-      const alpha = data[offset + 3]
-      if (alpha < 20) continue
-
-      const px = left + (x + 0.18 + random() * 0.58) * step
-      const py = top + (y + 0.18 + random() * 0.58) * step
-      const sourceEdge = smoothstep(0, 0.09, Math.min(x, columns - 1 - x) / columns)
-      const sideFade = sourceEdge * smoothstep(5, edge, px) * smoothstep(5, edge, width - px)
-      const fade = baseFade * sideFade * alpha / 255
-      const luma = Math.min(1.7, Math.max(0, (data[offset] - black) / (white - black)))
-      // Lift the dark hair and compress the brightest lens reflections into a soft shoulder.
-      const lifted = luma ** 0.82
-      const rolled = lifted > 0.63 ? 0.63 + 0.27 * (1 - Math.exp(-(lifted - 0.63) / 0.29)) : lifted
-      const intensity = (0.12 + rolled * 0.88) * (0.4 + fade * 0.6)
-      if (random() > (0.82 + intensity * 0.2) * fade) continue
-
-      const tone = Math.min(colors.length - 1, Math.floor(intensity * colors.length))
-      const dot = Math.max(0.72, step * (0.22 + intensity * 0.49 + random() * 0.14))
-      groups[tone].rect(px, py, dot, dot)
-      count++
-    }
-  }
-
-  groups.forEach((group, index) => {
-    context.fillStyle = colors[index]
-    context.fill(group)
-  })
-  canvas.dataset.particles = String(count)
-}
-
-export function PortraitParticles({ visible }: { visible: boolean }) {
+export function PortraitParticles({ visible, reduced }: { visible: boolean; reduced: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  preload(portraitUrl, { as: 'image' })
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || !visible) return
+    const hero = canvas?.parentElement
+    if (!canvas || !hero || !visible) return
     const context = canvas.getContext('2d')
     if (!context) return
 
     const image = new Image()
+    let worker: Worker | undefined
+    let scene: ReturnType<typeof createPortraitScene> | undefined
+    let disposed = false
+    let inView = false
     let frame = 0
+    let needsLayout = true
+    let layout: PortraitLayout | undefined
+    let pointer: PortraitPointer | null = null
+    let sentPointer: PortraitPointer | null = null
 
-    const schedulePaint = () => {
-      if (frame) cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        frame = 0
-        if (image.naturalWidth) paintPortrait(canvas, context, image)
-      })
+    function send(command: PortraitCommand, transfer: Transferable[] = []) {
+      worker?.postMessage(command, transfer)
     }
 
-    const resize = new ResizeObserver(schedulePaint)
-    resize.observe(canvas)
-    image.onload = schedulePaint
+    function sizeCanvas(width: number, height: number, count: number) {
+      canvas!.width = width
+      canvas!.height = height
+      canvas!.dataset.particles = String(count)
+    }
+
+    function queue() {
+      if (inView && !frame) frame = requestAnimationFrame(tick)
+    }
+
+    function tick(time: number) {
+      frame = 0
+      queue()
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      if (needsLayout || layout?.dpr !== dpr) {
+        const { clientWidth: width, clientHeight: height } = canvas!
+        if (!width || !height) return
+        const navHeight = parseFloat(getComputedStyle(canvas!).getPropertyValue('--nav-height')) || 0
+        layout = { width, height, dpr, navHeight }
+        needsLayout = false
+        send({ type: 'layout', layout, reduced })
+        if (!worker && image.naturalWidth) {
+          scene = createPortraitScene(image, layout, !scene && !reduced, (columns, rows) => {
+            const sample = document.createElement('canvas')
+            sample.width = columns
+            sample.height = rows
+            return sample.getContext('2d', { willReadFrequently: true })
+          })
+          sizeCanvas(scene.buffer.width, scene.buffer.height, scene.count)
+        }
+      }
+
+      const rect = pointer && canvas!.getBoundingClientRect()
+      const localPointer = pointer && rect?.width && rect.height
+        ? {
+          x: (pointer.x - rect.left) * layout.width / rect.width,
+          y: (pointer.y - rect.top) * layout.height / rect.height,
+        }
+        : null
+
+      if (localPointer?.x !== sentPointer?.x || localPointer?.y !== sentPointer?.y) {
+        send({ type: 'pointer', pointer: localPointer })
+        sentPointer = localPointer
+      }
+      const dirty = scene?.step(time, localPointer)
+      if (scene && dirty) context!.putImageData(scene.buffer, 0, 0, dirty.x, dirty.y, dirty.width, dirty.height)
+    }
+
+    function fallBackToMainThread(event?: Event) {
+      event?.preventDefault()
+      worker?.terminate()
+      worker = undefined
+      needsLayout = true
+    }
+
+    if (typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function') {
+      try {
+        worker = new Worker(new URL('./portrait.worker.ts', import.meta.url), { type: 'module' })
+        worker.onerror = fallBackToMainThread
+        worker.onmessage = ({ data }: MessageEvent<PortraitUpdate>) => {
+          if (data.type === 'layout') {
+            sizeCanvas(data.width, data.height, data.count)
+          } else {
+            context.putImageData(new ImageData(data.data, data.width, data.height), data.x, data.y)
+            send({ type: 'recycle', buffer: data.data.buffer }, [data.data.buffer])
+          }
+        }
+      } catch {
+        fallBackToMainThread()
+      }
+    }
+
+    image.onload = () => {
+      if (worker) {
+        void createImageBitmap(image).then(bitmap => {
+          if (disposed || !worker) bitmap.close()
+          else send({ type: 'image', image: bitmap }, [bitmap])
+        }, () => fallBackToMainThread())
+      } else {
+        needsLayout = true
+      }
+    }
     image.src = portraitUrl
 
-    return () => {
-      resize.disconnect()
-      image.onload = null
-      if (frame) cancelAnimationFrame(frame)
+    const movePointer = (event: PointerEvent) => {
+      if (inView && event.pointerType !== 'touch') pointer = { x: event.clientX, y: event.clientY }
     }
-  }, [visible])
+    const clearPointer = () => { pointer = null }
+    const intersection = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting && entry.intersectionRatio > 0
+      send({ type: 'visibility', active: inView })
+      if (inView) {
+        queue()
+      } else {
+        cancelAnimationFrame(frame)
+        frame = 0
+        clearPointer()
+        sentPointer = null
+      }
+    }, { threshold: [0, Number.EPSILON] })
+    intersection.observe(hero)
+
+    const resize = new ResizeObserver(() => { needsLayout = true })
+    resize.observe(canvas)
+    if (!reduced) {
+      window.addEventListener('pointermove', movePointer, { passive: true })
+      window.addEventListener('pointerleave', clearPointer)
+      document.documentElement.addEventListener('pointerleave', clearPointer)
+      window.addEventListener('blur', clearPointer)
+    }
+
+    return () => {
+      disposed = true
+      intersection.disconnect()
+      resize.disconnect()
+      cancelAnimationFrame(frame)
+      worker?.terminate()
+      image.onload = null
+      window.removeEventListener('pointermove', movePointer)
+      window.removeEventListener('pointerleave', clearPointer)
+      document.documentElement.removeEventListener('pointerleave', clearPointer)
+      window.removeEventListener('blur', clearPointer)
+    }
+  }, [visible, reduced])
 
   return <canvas ref={canvasRef} className="portrait-canvas" aria-hidden="true" />
 }

@@ -237,7 +237,7 @@ export function Hero({ ready, reduced, reveal, openDoors }: HeroProps) {
 
   return (
     <section id="home" ref={hero} className="portfolio-hero" data-ready={settled} aria-labelledby="hero-title" tabIndex={-1}>
-      <PortraitParticles visible={settled} />
+      <PortraitParticles visible={settled} reduced={reduced} />
 
       {!settled && (
         <div className="hero-impact" aria-hidden="true">

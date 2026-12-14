@@ -1,4 +1,4 @@
-export type DoorId = 'ayllu' | 'ayni' | 'financer' | 'sabor'
+export type DoorId = 'ayllu' | 'ayni' | 'financer' | 'sabor' | 'prune'
 
 export type Journey =
   | { phase: 'intro' }

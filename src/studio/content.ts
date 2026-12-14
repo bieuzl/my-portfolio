@@ -47,12 +47,14 @@ export interface Door {
 const ayllu = 'https://github.com/bieuzl/ayllu'
 const financer = 'https://github.com/EzequielMags/FinancerAI'
 const sabor = 'https://github.com/bieuzl/sabor-local'
+const prune = 'https://github.com/bieuzl/prune'
 // Os detalhes de implementação apontam para as revisões públicas consultadas.
 const aylluFiles = ayllu + '/blob/331c0957de84162a3f5913532ad1d01f63590f26/'
 const financerFiles = financer + '/blob/03e8d19c0f69a8c244433591c711647d16cf92f3/'
 const saborFiles = sabor + '/blob/f3a833be6e19d538800d24761f374dc8c4e7fdb9/'
+const pruneFiles = prune + '/blob/236ba07f8f657676f6997d15e5d923d960921b4c/'
 
-export const doors: readonly Door[] = [
+export const originalDoors: readonly Door[] = [
   {
     id: 'ayllu', index: '01', title: 'Ayllu',
     subtitle: 'Orquestrador multiagente de inteligência artificial',
@@ -264,3 +266,62 @@ export const doors: readonly Door[] = [
     ],
   },
 ]
+
+export const pruneDoor: Door = {
+  id: 'prune', index: '05', title: 'Prune',
+  subtitle: 'Otimização de contexto para agentes de IA',
+  summary: 'Kit de código aberto que reduz o volume de contexto enviado a agentes de programação. Combina instruções de uso com ferramentas que compactam saídas de terminal e respostas de ferramentas.',
+  role: 'Criador e mantenedor', period: 'Dez/2026 – Atual', team: 'Projeto de código aberto', stage: 'Disponível no GitHub',
+  mainStack: ['Python 3.10+', 'Shell', 'HTTP', 'GitHub Actions'],
+  highlights: ['Compactação de saídas de terminal', 'CLI, hooks e auditoria de contexto', 'Proxy compatível com o cache de prompts'],
+  link: { label: 'GitHub', href: prune },
+  chapters: [
+    {
+      id: 'context', label: 'O problema', title: 'Como reduzir o contexto que o agente precisa reler?',
+      lead: 'Quando um agente roda testes ou compila um projeto, a saída do terminal entra na conversa e pode ser reenviada nas chamadas seguintes. Logs extensos e leituras repetidas aumentam esse volume.',
+      items: ['A skill propõe limites para consultas ao terminal e orienta o agente a pedir apenas os trechos necessários.'],
+      visual: { kind: 'facts', points: [
+        { label: 'Turnos', detail: 'Cada chamada pode reenviar parte do histórico' },
+        { label: 'Logs', detail: 'Testes, builds e linters geram saídas extensas' },
+        { label: 'Skill', detail: 'Regras reutilizáveis para limitar leituras repetidas' },
+      ] },
+      source: { label: 'SKILL.md', href: pruneFiles + 'SKILL.md' },
+    },
+    {
+      id: 'architecture', label: 'Arquitetura na prática', title: 'Um motor de compactação para a CLI e os hooks',
+      lead: 'A CLI executa comandos e os hooks aplicam a compactação automaticamente em agentes compatíveis. O motor usa a biblioteca padrão do Python.',
+      items: ['A compactação preserva diagnósticos, totais e códigos de saída. A CLI também permite consultar a saída original capturada em caso de falha.'],
+      visual: { kind: 'flow', points: [
+        { label: 'Comando', detail: 'Executado pela CLI ou interceptado pelo hook' },
+        { label: 'Motor', detail: 'Aplica regras conforme o tipo de saída' },
+        { label: 'Agente', detail: 'Recebe uma saída compactada com os diagnósticos' },
+      ] },
+      source: { label: 'docs/engine.md', href: pruneFiles + 'docs/engine.md' },
+    },
+    {
+      id: 'deliveries', label: 'Decisões técnicas', title: 'Compactar a resposta mais recente e preservar o histórico',
+      lead: 'O proxy HTTP atua na resposta de ferramenta mais recente e mantém o prefixo da conversa usado pelo cache de prompts.',
+      items: ['O proxy atende clientes das APIs da Anthropic e da OpenAI. A CLI também audita o volume de arquivos de instruções como AGENTS.md.'],
+      visual: { kind: 'facts', points: [
+        { label: 'Proxy local', detail: 'Intermedia as requisições de API' },
+        { label: 'Cache de prompts', detail: 'Mantém o conteúdo dos turnos anteriores' },
+        { label: 'Auditoria', detail: 'Mostra o peso das seções e arquivos de instruções' },
+      ] },
+      source: { label: 'docs/proxy.md', href: pruneFiles + 'docs/proxy.md' },
+    },
+    {
+      id: 'stage', label: 'Resultados e status', title: 'Medições públicas de tokens e execução',
+      lead: 'O repositório publica benchmarks que comparam execuções com e sem o Prune. Os registros incluem consumo de tokens, duração e verificações das entregas.',
+      items: ['O verificador do repositório permite conferir os registros localmente. O README reúne os cenários, os resultados e as limitações.'],
+      visual: { kind: 'facts', points: [
+        { label: 'Tokens', detail: 'Consumo por cenário e configuração' },
+        { label: 'Duração', detail: 'Tempo registrado por execução' },
+        { label: 'Verificação', detail: 'Checagens das entregas e registros públicos' },
+      ] },
+      source: { label: 'README do Prune', href: pruneFiles + 'README.md' },
+    },
+  ],
+}
+
+export const doors: readonly Door[] = [...originalDoors, pruneDoor]
+export const projectCount = String(doors.length).padStart(2, '0')

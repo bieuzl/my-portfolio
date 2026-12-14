@@ -4,7 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ArrowLeft, ArrowUpRight, LockKeyhole } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import type { CSSProperties, RefObject } from 'react'
-import { doors } from './content'
+import { doors, projectCount } from './content'
 import type { Chapter, Door } from './content'
 import type { DoorId } from './journey'
 import { Spotlight } from './motion'
@@ -48,8 +48,8 @@ export function Room({ door, room, accessible, leaving, reduced, back }: RoomPro
             <button className="room-back" type="button" onClick={back}>
               <ArrowLeft size={16} aria-hidden="true" /> Voltar às portas
             </button>
-            <p className="room-count" aria-label={`Projeto ${Number(content.index)} de 4`}>
-              <b>{content.index}</b> / 04
+            <p className="room-count" aria-label={`Projeto ${Number(content.index)} de ${doors.length}`}>
+              <b>{content.index}</b> / {projectCount}
             </p>
             {content.link ? (
               <a className="room-link" href={content.link.href} target="_blank" rel="noreferrer">
@@ -61,7 +61,7 @@ export function Room({ door, room, accessible, leaving, reduced, back }: RoomPro
           </div>
         </div>
       )}
-      {/* O ScrollTrigger mantém um cache do scroller. A mesma instância atende às quatro salas. */}
+      {/* O ScrollTrigger mantém um cache do scroller. A mesma instância atende a todas as salas. */}
       <div className="room-viewport" ref={viewport} data-lenis-prevent>
         {content && (
           <div className="room-content" key={content.id}>

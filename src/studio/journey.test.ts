@@ -3,7 +3,7 @@ import { initialJourney, journeyReducer } from './journey'
 import type { DoorId, Journey } from './journey'
 
 describe('portfolio journey', () => {
-  const doors: DoorId[] = ['ayllu', 'ayni', 'financer', 'sabor']
+  const doors: DoorId[] = ['ayllu', 'ayni', 'financer', 'sabor', 'prune']
 
   it.each(doors)('enters and returns through the %s door', (door) => {
     const hero = journeyReducer(initialJourney, { type: 'reveal' })

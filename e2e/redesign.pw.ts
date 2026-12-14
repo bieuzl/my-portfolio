@@ -79,7 +79,7 @@ for (const [width, height] of viewports) {
     for (const [index, project] of projects.entries()) {
       const room = await roomFor(page, index)
       await expect(room.locator('h1')).toHaveText(project.name)
-      await expect(room.locator('.room-count')).toHaveText(`0${index + 1} / 04`)
+      await expect(room.locator('.room-count')).toHaveText(`0${index + 1} / 05`)
       await expect(room).toHaveCSS('background-color', black)
       if (project.link) await expect(room.locator('.room-link')).toHaveAttribute('href', project.link)
       else await expect(room.locator('.room-private')).toHaveText('Repositório privado · Demonstração técnica')
@@ -293,6 +293,51 @@ test('revela as portas e preserva o movimento do hero em quatro pontos do scroll
 
 
 })
+
+for (const [width, height, reducedMotion] of [[1440, 900, 'no-preference'], [320, 640, 'reduce']] as const) {
+  test(`carrossel de portas e sala do Prune em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.emulateMedia({ reducedMotion })
+    await page.goto('./#doors')
+    await phase(page, 'corridor')
+
+    const gallery = page.locator('#doors')
+    const next = gallery.getByRole('button', { name: 'Mais portas' })
+    const previous = gallery.getByRole('button', { name: 'Portas anteriores' })
+    await expect(gallery.getByRole('button', { name: /^Entrar em / })).toHaveCount(4)
+    await next.click()
+    await expect(gallery.locator('.gallery-pagination')).toContainText('2 / 2')
+    await expect(gallery.getByRole('button', { name: /^Entrar em / })).toHaveCount(1)
+
+    const locked = gallery.getByRole('button', { name: /Porta \d+ trancada/ })
+    await expect(locked).toHaveCount(4)
+    for (const button of await locked.all()) {
+      await button.focus()
+      const animationDurations = await button.evaluate((element: HTMLButtonElement) => {
+        element.click()
+        return element.getAnimations({ subtree: true })
+          .filter((animation) => (animation.effect as KeyframeEffect).target?.classList.contains('door-lever'))
+          .map((animation) => animation.effect?.getTiming().duration)
+      })
+      expect(animationDurations).toEqual(reducedMotion === 'reduce' ? [] : [320])
+      await expect(button.getByText('Trancada', { exact: true })).toHaveCSS('opacity', '1')
+      await expect(page.locator('.portfolio')).toHaveAttribute('data-journal-phase', 'corridor')
+    }
+
+    const prune = gallery.getByRole('button', { name: 'Entrar em Prune' })
+    await prune.click()
+    await phase(page, 'room')
+    const room = page.getByRole('region', { name: 'Prune' })
+    await expect(room.getByRole('heading', { level: 1 })).toHaveText('Prune')
+    await expect(room.getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute('href', 'https://github.com/bieuzl/prune')
+    await expect(room.locator('.case-chapter')).toHaveCount(4)
+    await page.keyboard.press('Escape')
+    await expect(prune).toBeFocused()
+    await previous.click()
+    await expect(gallery.locator('.gallery-pagination')).toContainText('1 / 2')
+    await expect(gallery.getByRole('button', { name: /^Entrar em / })).toHaveCount(4)
+  })
+}
 
 test('movimento reduzido preserva leitura e controles', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })

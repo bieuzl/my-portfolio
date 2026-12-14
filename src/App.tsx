@@ -118,7 +118,7 @@ export default function App() {
     const aperture = button?.querySelector<HTMLElement>('.door-reveal')
     const leaf = button?.querySelector<HTMLElement>('.door-leaf')
     const lever = button?.querySelector<HTMLElement>('.door-lever')
-    const galleryControls = corridor.current?.querySelectorAll('.gallery-contact')
+    const galleryControls = corridor.current?.querySelectorAll('.gallery-contact, .gallery-pagination')
     if (!aperture || !leaf || !lever) return
 
     const finish = () => {

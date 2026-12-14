@@ -90,6 +90,7 @@ a { text-decoration: none; }
 .door-slide {
   position: relative;
   flex: 0 0 100%;
+  overflow: clip;
   scroll-snap-align: start;
 }
 @media (prefers-reduced-motion: no-preference) {

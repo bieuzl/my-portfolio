@@ -2,7 +2,7 @@ import { useGSAP } from '@gsap/react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ArrowDown, Building2, Layers3, LockKeyhole, MoveRight, Scissors, ShoppingBag, WalletCards } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import { originalDoors, projectCount, pruneDoor } from './content'
 import type { DoorId } from './journey'
@@ -36,7 +36,25 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
   const [pointer, setPointer] = useState<DoorId>()
   const [focus, setFocus] = useState<DoorId>()
   const focused = activeDoor ? undefined : (pointer ?? focus)
+  const trackRef = useRef<HTMLDivElement>(null)
+  const roomPage = useRef<number | undefined>(undefined)
+  const horizontalInputUntil = useRef(0)
   const drag = useRef<{ pointerId: number; x: number; start: number } | undefined>(undefined)
+
+  const registerHorizontalInput = () => {
+    horizontalInputUntil.current = performance.now() + 1500
+  }
+
+  useLayoutEffect(() => {
+    const track = trackRef.current
+    if (!track) return
+    if (activeDoor) {
+      roomPage.current = doorPages.findIndex((doors) => doors.some((door) => door.id === activeDoor))
+    } else if (roomPage.current !== undefined) {
+      scrollToPage(track, roomPage.current, 'instant')
+      roomPage.current = undefined
+    }
+  }, [activeDoor])
 
   const finishDrag = (event: ReactPointerEvent<HTMLDivElement>, cancelled = false) => {
     const track = event.currentTarget
@@ -48,6 +66,7 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
     const initialPage = Math.round(start.start / track.clientWidth)
     const nextPage = !cancelled && Math.abs(delta) >= 48 ? initialPage + Math.sign(delta) : initialPage
     track.removeAttribute('data-dragging')
+    registerHorizontalInput()
     scrollToPage(track, nextPage)
   }
 
@@ -121,12 +140,18 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
               <p className="gallery-hint">Passe o ponteiro para ver o resumo. Clique para entrar.</p>
             </div>
           </div>
-          <div className="door-track" tabIndex={0} role="group" aria-label="Carrossel de projetos"
+          <div className="door-track" ref={trackRef} tabIndex={0} role="group" aria-label="Carrossel de projetos"
             aria-describedby="door-slide-hint" aria-keyshortcuts="ArrowLeft ArrowRight" data-lenis-prevent-horizontal
             onScroll={(event) => {
+              if (activeDoor) return
               const track = event.currentTarget
               const next = closestPage(track)
               if (next === page) return
+              // O navegador também pode deslocar o carrossel ao trazer uma porta para o foco.
+              if (performance.now() > horizontalInputUntil.current) {
+                scrollToPage(track, page, 'instant')
+                return
+              }
               if (track.contains(document.activeElement)) track.focus({ preventScroll: true })
               setPointer(undefined)
               setFocus(undefined)
@@ -135,8 +160,13 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
             onKeyDown={(event) => {
               if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
               event.preventDefault()
+              registerHorizontalInput()
               scrollToPage(event.currentTarget, page + (event.key === 'ArrowRight' ? 1 : -1))
             }}
+            onWheel={(event) => {
+              if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) registerHorizontalInput()
+            }}
+            onTouchMove={registerHorizontalInput}
             onPointerDown={(event) => {
               if (event.pointerType !== 'mouse' || event.button !== 0) return
               drag.current = { pointerId: event.pointerId, x: event.clientX, start: event.currentTarget.scrollLeft }
@@ -151,6 +181,7 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
                 track.setPointerCapture(event.pointerId)
                 track.setAttribute('data-dragging', '')
               }
+              registerHorizontalInput()
               track.scrollTo({ left: start.start + delta, behavior: 'instant' })
             }}
             onPointerUp={finishDrag}
@@ -187,6 +218,7 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
                           }}
                           onPointerLeave={() => setPointer(undefined)}
                           onClick={(event) => {
+                            horizontalInputUntil.current = 0
                             const track = event.currentTarget.closest<HTMLDivElement>('.door-track')
                             if (track) scrollToPage(track, pageIndex, 'instant')
                             setPointer(undefined)

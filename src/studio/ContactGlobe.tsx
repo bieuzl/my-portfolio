@@ -212,14 +212,19 @@ export function ContactGlobe({ section }: { section: RefObject<HTMLElement | nul
       let width = 0
       let height = 0
       let pixelRatio = 0
-      const resize = new ResizeObserver(() => {
-        if (width === host.clientWidth && height === host.clientHeight && pixelRatio === Math.min(window.devicePixelRatio, 2)) return
+      let nextWidth = host.clientWidth
+      let nextHeight = host.clientHeight
+      const updateSize = () => {
+        nextWidth = host.clientWidth
+        nextHeight = host.clientHeight
         dirty = true
         update()
-      })
+      }
+      const resize = new ResizeObserver(updateSize)
       const releaseRenderer = release
       release = () => {
         resize.disconnect()
+        window.removeEventListener('resize', updateSize)
         sphere.dispose()
         surface.dispose()
         clouds.dispose()
@@ -237,10 +242,8 @@ export function ContactGlobe({ section }: { section: RefObject<HTMLElement | nul
       }
 
       render = (seconds) => {
-        const nextWidth = host.clientWidth
-        const nextHeight = host.clientHeight
         if (!nextWidth || !nextHeight) return
-        const nextPixelRatio = Math.min(window.devicePixelRatio, 2)
+        const nextPixelRatio = Math.min(window.devicePixelRatio, 1.5)
         if (width !== nextWidth || height !== nextHeight || pixelRatio !== nextPixelRatio) {
           width = nextWidth
           height = nextHeight
@@ -268,6 +271,7 @@ export function ContactGlobe({ section }: { section: RefObject<HTMLElement | nul
 
       host.append(canvas)
       resize.observe(host)
+      window.addEventListener('resize', updateSize, { passive: true })
       update()
     }
 

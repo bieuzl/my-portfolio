@@ -37,9 +37,9 @@ a { text-decoration: none; }
 }
 .door-camera { position: absolute; inset: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  /* Compõe a câmera ao chegar ao corredor e mantém a camada durante o retorno. */
-  .portfolio:is([data-journal-phase="corridor"], [data-journal-phase="entering"], [data-journal-phase="room"], [data-journal-phase="leaving"]) .door-camera,
-  .door-bay:is([data-focused="true"], [data-selected="true"]) .door-leaf {
+  .portfolio:is([data-journal-phase="entering"], [data-journal-phase="leaving"]) .door-camera,
+  .door-bay[data-selected="true"] .door-leaf,
+  .door-button[data-focused="true"] .door-sheen {
     will-change: transform;
   }
 }
@@ -104,8 +104,6 @@ a { text-decoration: none; }
   --door: #202020;
   --door-dark: #0b0b0b;
   --door-light: #404040;
-  --lx: 0;
-  --ly: 0;
   position: relative;
   flex: none;
   width: min(clamp(137px, 14.4vw, 216px), 24.5svh);
@@ -117,7 +115,7 @@ a { text-decoration: none; }
   height: 100%;
   position: relative;
   display: block;
-  transition: transform 520ms var(--ease-editorial), opacity 380ms ease, filter 380ms ease;
+  transition: transform 520ms var(--ease-editorial), opacity 380ms ease;
   transform-origin: center bottom;
   border-radius: 50% 50% 3px 3px / 23% 23% 3px 3px;
 }
@@ -142,9 +140,6 @@ a { text-decoration: none; }
   background: linear-gradient(100deg, var(--door-dark) 2%, var(--door-light) 42%, var(--door-dark) 99%);
   border: 1px solid var(--hairline-strong);
   box-shadow: inset 0 0 0 3px #08080847, 0 0 0 3px #0f0f0f, 0 0 0 4px var(--hairline), 7px 6px 19px #0000008a;
-  perspective: 740px;
-  transform-style: preserve-3d;
-  transition: box-shadow 420ms ease;
 }
 .door-button[data-focused="true"] .door-frame {
   box-shadow: inset 0 0 0 3px #08080847, 0 0 0 3px #0f0f0f, 0 0 0 4px var(--hairline-strong), 0 22px 60px -18px rgb(255 255 255 / 14%);
@@ -158,16 +153,11 @@ a { text-decoration: none; }
   background: linear-gradient(90deg, #000, #060606 76%, #0c0c0c);
   box-shadow: inset 0 5px 16px #000, 0 0 0 1px #080808;
 }
-.door-hinge-stage {
-  perspective: 780px;
-  transform-style: preserve-3d;
-  overflow: hidden;
-}
+.door-hinge-stage { overflow: hidden; }
 .door-leaf {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  transform-style: preserve-3d;
   transform-origin: left 50%;
 }
 .door-face {
@@ -175,7 +165,6 @@ a { text-decoration: none; }
   inset: 0;
   overflow: hidden;
   border-radius: inherit;
-  backface-visibility: hidden;
   background:
     linear-gradient(162deg, #ffffff26, transparent 40%, #0003 75%, #0007),
     repeating-linear-gradient(90deg, #06060659 0 1px, #0f0f0f25 2px 4px, #ffffff14 5px, transparent 6px 13px),
@@ -183,6 +172,10 @@ a { text-decoration: none; }
   border: 1px solid var(--hairline);
   box-shadow: inset 0 0 11px #02020255;
 }
+.door-bay[data-selected="true"] .door-frame { perspective: 740px; transform-style: preserve-3d; }
+.door-bay[data-selected="true"] .door-hinge-stage { perspective: 780px; transform-style: preserve-3d; }
+.door-bay[data-selected="true"] .door-leaf { transform-style: preserve-3d; }
+.door-bay[data-selected="true"] .door-face { backface-visibility: hidden; }
 .door-sheen {
   position: absolute;
   top: 0;
@@ -193,7 +186,7 @@ a { text-decoration: none; }
   pointer-events: none;
   background: radial-gradient(circle, rgb(238 238 238 / 30%) 0%, rgb(165 165 165 / 12%) 26%, transparent 58%);
   opacity: .55;
-  transform: translate3d(calc(-50% + var(--lx) * 70%), calc(-30% + var(--ly) * 45%), 0);
+  transform: translate(-50%, -30%);
   transition: opacity 400ms ease;
 }
 .door-button[data-focused="true"] .door-sheen { opacity: 1; }
@@ -303,6 +296,9 @@ a { text-decoration: none; }
 .door-note[data-side="right"] { left: calc(100% + clamp(24px, 4vw, 70px)); --note-offset: -12px; }
 .door-note[data-side="left"] { right: calc(100% + clamp(24px, 4vw, 70px)); --note-offset: 12px; }
 .door-bay[data-focused="true"] .door-note { opacity: 1; transform: translateX(0); }
+@starting-style {
+  .door-bay[data-focused="true"] .door-note { opacity: 0; transform: translateX(var(--note-offset)); }
+}
 .door-note-icon { color: var(--ink); margin-bottom: 14px; }
 .door-note-index { color: var(--ink-muted); font-family: var(--font-mono); font-size: 10px; letter-spacing: .16em; }
 .door-note h3 { margin-top: 6px; font-weight: 730; font-size: clamp(22px, 2.45vw, 39px); line-height: 1; letter-spacing: -.035em; color: var(--ink); }

@@ -50,11 +50,11 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
 
     function tick(time: number) {
       frame = 0
-      queue()
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      if (needsLayout || layout?.dpr !== dpr) {
+      if (!worker) queue()
+      if (needsLayout || !layout) {
         const { clientWidth: width, clientHeight: height } = canvas!
         if (!width || !height) return
+        const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(3_600_000 / (width * height))))
         const navHeight = parseFloat(getComputedStyle(canvas!).getPropertyValue('--nav-height')) || 0
         layout = { width, height, dpr, navHeight }
         heroTop = hero!.getBoundingClientRect().top + window.scrollY
@@ -94,6 +94,7 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
       worker?.terminate()
       worker = undefined
       needsLayout = true
+      queue()
     }
 
     const startPortrait = () => {
@@ -126,15 +127,21 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
           }, () => fallBackToMainThread())
         } else {
           needsLayout = true
+          queue()
         }
       }
       portrait.src = portraitUrl
     }
 
     const movePointer = (event: PointerEvent) => {
-      if (inView && event.pointerType !== 'touch') pointer = { x: event.clientX, y: event.clientY }
+      if (!inView || event.pointerType === 'touch') return
+      pointer = { x: event.clientX, y: event.clientY }
+      queue()
     }
-    const clearPointer = () => { pointer = null }
+    const clearPointer = () => {
+      pointer = null
+      queue()
+    }
     const intersection = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting && entry.intersectionRatio > 0
       if (inView && !image) startPortrait()
@@ -150,9 +157,15 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
     }, { threshold: [0, Number.EPSILON] })
     intersection.observe(hero)
 
-    const resize = new ResizeObserver(() => { needsLayout = true })
+    const updateLayout = () => {
+      needsLayout = true
+      queue()
+    }
+    const resize = new ResizeObserver(updateLayout)
     resize.observe(canvas)
+    window.addEventListener('resize', updateLayout, { passive: true })
     if (!reduced) {
+      window.addEventListener('scroll', queue, { passive: true })
       window.addEventListener('pointermove', movePointer, { passive: true })
       window.addEventListener('pointerleave', clearPointer)
       document.documentElement.addEventListener('pointerleave', clearPointer)
@@ -167,6 +180,8 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
       worker?.terminate()
       publishEntry.current = null
       if (image) image.onload = null
+      window.removeEventListener('resize', updateLayout)
+      window.removeEventListener('scroll', queue)
       window.removeEventListener('pointermove', movePointer)
       window.removeEventListener('pointerleave', clearPointer)
       document.documentElement.removeEventListener('pointerleave', clearPointer)

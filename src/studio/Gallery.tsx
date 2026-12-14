@@ -2,7 +2,7 @@ import { useGSAP } from '@gsap/react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ArrowDown, Building2, Layers3, LockKeyhole, MoveRight, Scissors, ShoppingBag, WalletCards } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import { doors, projectCount } from './content'
 import type { DoorId } from './journey'
@@ -33,13 +33,15 @@ interface GalleryProps {
 }
 
 export function Gallery({ corridor, camera, activeDoor, enter, advance }: GalleryProps) {
-  const [pointer, setPointer] = useState<DoorId>()
+  const [pointer, setPointer] = useState<{ door: DoorId; copy: number }>()
   const [focus, setFocus] = useState<DoorId>()
   const [noteSide, setNoteSide] = useState<'left' | 'right'>('right')
-  const focused = activeDoor ? undefined : (pointer ?? focus)
+  const focused = activeDoor ? undefined : (pointer?.door ?? focus)
+  const focusedCopy = pointer?.copy ?? 0
   const trackRef = useRef<HTMLDivElement>(null)
   const progress = useRef<HTMLSpanElement>(null)
   const cycleWidth = useRef(0)
+  const scrollLimit = useRef(0)
   const scrollEnd = useRef<number | undefined>(undefined)
   const roomOffset = useRef<number | undefined>(undefined)
   const drag = useRef<{
@@ -71,6 +73,7 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
 
     const measure = () => {
       const width = middle.offsetLeft - first.offsetLeft
+      scrollLimit.current = track.scrollWidth - track.clientWidth
       if (!width || width === cycleWidth.current) return
       const position = cycleWidth.current ? track.scrollLeft / cycleWidth.current : 1
       cycleWidth.current = width
@@ -79,6 +82,7 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(first)
+    observer.observe(track)
     return () => observer.disconnect()
   }, [])
 
@@ -87,15 +91,15 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
   const wrap = (track: HTMLDivElement, atEdge = false) => {
     const width = cycleWidth.current
     if (!width || activeDoor || roomOffset.current !== undefined) return
-    const doorFocused = track.contains(document.activeElement) && document.activeElement !== track
-    if (!atEdge && (drag.current || doorFocused)) return
     const left = track.scrollLeft
-    const limit = track.scrollWidth - track.clientWidth
+    const limit = scrollLimit.current
     const margin = Math.min(180, Math.max(0, (limit - width) / 3))
     const start = atEdge ? margin : width
     const end = atEdge ? limit - margin : width * 2
     const shift = left < start ? width : left >= end ? -width : 0
     if (!shift || left + shift < 0 || left + shift > limit) return
+    const doorFocused = track.contains(document.activeElement) && document.activeElement !== track
+    if (!atEdge && (drag.current || doorFocused)) return
     if (doorFocused) track.focus({ preventScroll: true })
     if (drag.current) drag.current.startOffset += shift
     track.scrollTo({ left: left + shift, behavior: 'instant' })
@@ -124,50 +128,68 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
         defaults: { ease: 'none' },
         scrollTrigger: { id: 'doors-emerge', trigger: corridor.current, start: 'top 82%', end: 'top 8%', scrub: true },
       })
-        .fromTo('.door-bay', {
+        .fromTo('.door-formation[data-cycle="0"] .door-bay', {
           autoAlpha: 0, yPercent: 26, scale: 0.8, rotationX: 22, transformPerspective: 900, transformOrigin: '50% 100%',
         }, {
-          autoAlpha: 1, yPercent: 0, scale: 1, rotationX: 0, stagger: (index: number) => (index % doorCount) * 0.14, duration: 1,
+          autoAlpha: 1, yPercent: 0, scale: 1, rotationX: 0, stagger: 0.14, duration: 1,
         }, 0)
+        .fromTo('.door-formation[aria-hidden="true"]', { autoAlpha: 0 }, { autoAlpha: 1, duration: 1 }, 0)
         .fromTo('.gallery-aside', { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.6 }, 0.3)
         .fromTo('.gallery-floor', { autoAlpha: 0, scaleX: 0.6 }, { autoAlpha: 1, scaleX: 1, duration: 1 }, 0.2)
     })
     return () => media.revert()
   }, { scope: corridor })
 
-  // Brilho especular prateado: cada porta recebe a posição do ponteiro
-  // relativa a si mesma, aplicada por transform num gradiente pré-difundido.
+  // Só o brilho da porta sob o ponteiro acompanha o movimento.
   useEffect(() => {
-    const stage = corridor.current
-    if (!stage || !window.matchMedia(finePointer).matches) return
-    const bays = Array.from(stage.querySelectorAll<HTMLElement>('.door-bay'))
+    const track = trackRef.current
+    if (!track || !window.matchMedia(finePointer).matches) return
     let frame = 0
+    let button: HTMLElement | undefined
+    let lit: HTMLElement | undefined
+    let sheen: HTMLElement | undefined
     let clientX = 0
     let clientY = 0
 
+    const clear = () => {
+      cancelAnimationFrame(frame)
+      frame = 0
+      sheen?.style.removeProperty('transform')
+      lit = undefined
+      sheen = undefined
+    }
     const paint = () => {
       frame = 0
-      const bounds = bays.map((bay) => bay.getBoundingClientRect())
-      bays.forEach((bay, index) => {
-        const { left, top, width, height } = bounds[index]
-        if (!width || !height || left + width < 0 || left > window.innerWidth) return
-        const x = Math.max(-1, Math.min(1, (clientX - left - width / 2) / width))
-        const y = Math.max(-1, Math.min(1, (clientY - top - height / 2) / height))
-        bay.style.setProperty('--lx', x.toFixed(3))
-        bay.style.setProperty('--ly', y.toFixed(3))
-      })
+      if (!button || scrollEnd.current !== undefined || drag.current) {
+        clear()
+        return
+      }
+      const { left, top, width, height } = button.getBoundingClientRect()
+      if (lit !== button) {
+        sheen?.style.removeProperty('transform')
+        lit = button
+        sheen = button.querySelector<HTMLElement>('.door-sheen') ?? undefined
+      }
+      const x = Math.max(-1, Math.min(1, (clientX - left - width / 2) / width))
+      const y = Math.max(-1, Math.min(1, (clientY - top - height / 2) / height))
+      if (sheen) sheen.style.transform = `translate3d(${-50 + x * 70}%, ${-30 + y * 45}%, 0)`
     }
     const move = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return
+      button = (event.target as Element).closest<HTMLElement>('.door-button') ?? undefined
+      if (!button && !lit) return
       clientX = event.clientX
       clientY = event.clientY
       if (!frame) frame = requestAnimationFrame(paint)
     }
-    stage.addEventListener('pointermove', move)
+    track.addEventListener('pointermove', move, { passive: true })
+    track.addEventListener('pointerleave', clear)
     return () => {
-      if (frame) cancelAnimationFrame(frame)
-      stage.removeEventListener('pointermove', move)
+      clear()
+      track.removeEventListener('pointermove', move)
+      track.removeEventListener('pointerleave', clear)
     }
-  }, [corridor])
+  }, [])
 
   return (
     <section className="gallery" id="doors" ref={corridor} aria-labelledby="gallery-title" tabIndex={-1}>
@@ -194,9 +216,12 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
               wrap(track, true)
               const width = cycleWidth.current
               if (width) progress.current?.style.setProperty('--door-progress', String((track.scrollLeft % width) / width))
-              setPointer(undefined)
+              if (scrollEnd.current === undefined) setPointer(undefined)
               window.clearTimeout(scrollEnd.current)
-              scrollEnd.current = window.setTimeout(() => wrap(track), 120)
+              scrollEnd.current = window.setTimeout(() => {
+                scrollEnd.current = undefined
+                wrap(track)
+              }, 120)
             }}
             onKeyDown={(event) => {
               if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
@@ -255,7 +280,7 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
               <div className="door-formation" key={copy} data-cycle={copy} data-isolated={Boolean(focused)} aria-hidden={copy !== 0}>
                 {doors.map((door) => {
                   const Icon = projectIcons[door.id]
-                  const selected = focused === door.id
+                  const selected = focused === door.id && focusedCopy === copy
                   return (
                     <div className="door-bay" data-door-bay={door.id} data-focused={selected} data-selected={copy === 0 && activeDoor === door.id} key={door.id}>
                       <button
@@ -276,9 +301,9 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
                         }}
                         onBlur={() => setFocus(undefined)}
                         onPointerEnter={(event) => {
-                          if (event.pointerType === 'mouse') {
+                          if (event.pointerType === 'mouse' && scrollEnd.current === undefined && !drag.current) {
                             positionNote(event.currentTarget)
-                            setPointer(door.id)
+                            setPointer({ door: door.id, copy })
                           }
                         }}
                         onPointerLeave={() => setPointer(undefined)}
@@ -299,17 +324,19 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
                         <DoorFace index={door.index} title={door.title} />
                         <span className="door-enter" aria-hidden="true">Entrar <MoveRight size={13} /></span>
                       </button>
-                      <div className="door-note" data-side={selected ? noteSide : 'right'} aria-hidden={!selected} id={copy === 0 ? `hint-${door.id}` : undefined}>
-                        <Icon className="door-note-icon" size={24} strokeWidth={1.45} aria-hidden="true" />
-                        <p className="door-note-index">{door.index} / {projectCount}</p>
-                        <h3>{door.title}</h3>
-                        <p className="door-note-subtitle">{door.subtitle}</p>
-                        <ul>
-                          {door.highlights.map((highlight) => (
-                            <li key={highlight}><MoveRight size={14} aria-hidden="true" />{highlight}</li>
-                          ))}
-                        </ul>
-                      </div>
+                      {selected && (
+                        <div className="door-note" data-side={noteSide} id={copy === 0 ? `hint-${door.id}` : undefined}>
+                          <Icon className="door-note-icon" size={24} strokeWidth={1.45} aria-hidden="true" />
+                          <p className="door-note-index">{door.index} / {projectCount}</p>
+                          <h3>{door.title}</h3>
+                          <p className="door-note-subtitle">{door.subtitle}</p>
+                          <ul>
+                            {door.highlights.map((highlight) => (
+                              <li key={highlight}><MoveRight size={14} aria-hidden="true" />{highlight}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
                   )
                 })}
@@ -326,7 +353,7 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
   )
 }
 
-function DoorFace({ index, title, locked = false }: { index: string; title: string; locked?: boolean }) {
+const DoorFace = memo(function DoorFace({ index, title, locked = false }: { index: string; title: string; locked?: boolean }) {
   return (
     <>
       <span className="door-shadow" aria-hidden="true" />
@@ -351,9 +378,9 @@ function DoorFace({ index, title, locked = false }: { index: string; title: stri
       </span>
     </>
   )
-}
+})
 
-function LockedDoor({ index, copy }: { index: string; copy: boolean }) {
+const LockedDoor = memo(function LockedDoor({ index, copy }: { index: string; copy: boolean }) {
   const animation = useRef<Animation | undefined>(undefined)
   const [attempted, setAttempted] = useState(false)
 
@@ -378,4 +405,4 @@ function LockedDoor({ index, copy }: { index: string; copy: boolean }) {
       <span className="sr-only" role="status">{attempted ? `A porta ${index} está trancada.` : ''}</span>
     </div>
   )
-}
+})

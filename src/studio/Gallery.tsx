@@ -4,23 +4,22 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ArrowDown, Building2, Layers3, LockKeyhole, MoveRight, Scissors, ShoppingBag, WalletCards } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
-import { originalDoors, projectCount, pruneDoor } from './content'
+import { doors, projectCount } from './content'
 import type { DoorId } from './journey'
 import { MaskedHeading } from './motion'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
 const projectIcons = { ayllu: Building2, ayni: Layers3, financer: WalletCards, sabor: ShoppingBag, prune: Scissors }
-const doorPages = [originalDoors, [pruneDoor]]
 const lockedDoors = ['06', '07', '08', '09']
 const finePointer = '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)'
 
-function closestPage(track: HTMLDivElement) {
-  return Math.round(track.scrollLeft / track.clientWidth)
-}
-
-function scrollToPage(track: HTMLDivElement, page: number, behavior: ScrollBehavior = 'auto') {
-  track.scrollTo({ left: page * track.clientWidth, behavior })
+function keepDoorInView(track: HTMLDivElement, button: HTMLButtonElement) {
+  const viewport = track.getBoundingClientRect()
+  const bounds = button.getBoundingClientRect()
+  const inset = 12
+  const delta = Math.min(0, bounds.left - viewport.left - inset) + Math.max(0, bounds.right - viewport.right + inset)
+  track.scrollTo({ left: track.scrollLeft + delta, behavior: 'instant' })
 }
 
 interface GalleryProps {
@@ -32,42 +31,45 @@ interface GalleryProps {
 }
 
 export function Gallery({ corridor, camera, activeDoor, enter, advance }: GalleryProps) {
-  const [page, setPage] = useState(0)
   const [pointer, setPointer] = useState<DoorId>()
   const [focus, setFocus] = useState<DoorId>()
+  const [noteSide, setNoteSide] = useState<'left' | 'right'>('right')
   const focused = activeDoor ? undefined : (pointer ?? focus)
   const trackRef = useRef<HTMLDivElement>(null)
-  const roomPage = useRef<number | undefined>(undefined)
-  const horizontalInputUntil = useRef(0)
-  const drag = useRef<{ pointerId: number; x: number; start: number } | undefined>(undefined)
+  const progress = useRef<HTMLSpanElement>(null)
+  const roomOffset = useRef<number | undefined>(undefined)
+  const drag = useRef<{
+    pointerId: number
+    startX: number
+    startOffset: number
+    lastX: number
+    lastTime: number
+    speed: number
+  } | undefined>(undefined)
 
-  const registerHorizontalInput = () => {
-    horizontalInputUntil.current = performance.now() + 1500
+  const positionNote = (button: HTMLButtonElement) => {
+    const track = trackRef.current?.getBoundingClientRect()
+    if (!track) return
+    const bounds = button.getBoundingClientRect()
+    setNoteSide(bounds.left - track.left > track.right - bounds.right ? 'left' : 'right')
   }
 
   useLayoutEffect(() => {
-    const track = trackRef.current
-    if (!track) return
-    if (activeDoor) {
-      roomPage.current = doorPages.findIndex((doors) => doors.some((door) => door.id === activeDoor))
-    } else if (roomPage.current !== undefined) {
-      scrollToPage(track, roomPage.current, 'instant')
-      roomPage.current = undefined
-    }
+    if (activeDoor || roomOffset.current === undefined) return
+    trackRef.current?.scrollTo({ left: roomOffset.current, behavior: 'instant' })
+    roomOffset.current = undefined
   }, [activeDoor])
 
-  const finishDrag = (event: ReactPointerEvent<HTMLDivElement>, cancelled = false) => {
+  const finishDrag = (event: ReactPointerEvent<HTMLDivElement>, coast = true) => {
     const track = event.currentTarget
     const start = drag.current
     if (start?.pointerId !== event.pointerId) return
     drag.current = undefined
     if (!track.hasAttribute('data-dragging')) return
-    const delta = start.x - event.clientX
-    const initialPage = Math.round(start.start / track.clientWidth)
-    const nextPage = !cancelled && Math.abs(delta) >= 48 ? initialPage + Math.sign(delta) : initialPage
     track.removeAttribute('data-dragging')
-    registerHorizontalInput()
-    scrollToPage(track, nextPage)
+    if (!coast || event.timeStamp - start.lastTime > 100 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const momentum = Math.max(-180, Math.min(180, start.speed * 115))
+    track.scrollBy({ left: momentum, behavior: 'auto' })
   }
 
   // As portas emergem do preto em perspectiva, escalonadas em profundidade.
@@ -78,7 +80,7 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
         defaults: { ease: 'none' },
         scrollTrigger: { id: 'doors-emerge', trigger: corridor.current, start: 'top 82%', end: 'top 8%', scrub: true },
       })
-        .fromTo('.door-formation[data-page="0"] .door-bay', {
+        .fromTo('.door-bay', {
           autoAlpha: 0, yPercent: 26, scale: 0.8, rotationX: 22, transformPerspective: 900, transformOrigin: '50% 100%',
         }, {
           autoAlpha: 1, yPercent: 0, scale: 1, rotationX: 0, stagger: 0.14, duration: 1,
@@ -94,7 +96,7 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
   useEffect(() => {
     const stage = corridor.current
     if (!stage || !window.matchMedia(finePointer).matches) return
-    const bays = Array.from(stage.querySelectorAll<HTMLElement>('.door-slide:not([inert]) .door-bay'))
+    const bays = Array.from(stage.querySelectorAll<HTMLElement>('.door-bay'))
     let frame = 0
     let clientX = 0
     let clientY = 0
@@ -120,14 +122,14 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
       if (frame) cancelAnimationFrame(frame)
       stage.removeEventListener('pointermove', move)
     }
-  }, [corridor, page])
+  }, [corridor])
 
   return (
     <section className="gallery" id="doors" ref={corridor} aria-labelledby="gallery-title" tabIndex={-1}>
       <div className="gallery-stage">
-        <div className="gallery-pagination">
+        <div className="gallery-scroll-guide">
           <p id="door-slide-hint">Deslize para o lado<span className="sr-only"> ou use as setas esquerda e direita.</span></p>
-          <p role="status"><span className="sr-only">Página de portas </span>{page + 1} / {doorPages.length}</p>
+          <span className="gallery-progress" aria-hidden="true"><span ref={progress} /></span>
         </div>
         <div className="door-camera" ref={camera}>
           <div className="gallery-floor" aria-hidden="true" />
@@ -141,112 +143,128 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
             </div>
           </div>
           <div className="door-track" ref={trackRef} tabIndex={0} role="group" aria-label="Carrossel de projetos"
+            data-room-open={activeDoor ? '' : undefined}
             aria-describedby="door-slide-hint" aria-keyshortcuts="ArrowLeft ArrowRight" data-lenis-prevent-horizontal
             onScroll={(event) => {
-              if (activeDoor) return
               const track = event.currentTarget
-              const next = closestPage(track)
-              if (next === page) return
-              // O navegador também pode deslocar o carrossel ao trazer uma porta para o foco.
-              if (performance.now() > horizontalInputUntil.current) {
-                scrollToPage(track, page, 'instant')
-                return
-              }
-              if (track.contains(document.activeElement)) track.focus({ preventScroll: true })
+              const max = track.scrollWidth - track.clientWidth
+              const fraction = max ? Math.max(0, Math.min(1, track.scrollLeft / max)) : 0
+              progress.current?.style.setProperty('--door-progress', String(fraction))
+              track.toggleAttribute('data-scrolled', track.scrollLeft > 8)
+              track.toggleAttribute('data-at-end', max - track.scrollLeft <= 8)
               setPointer(undefined)
-              setFocus(undefined)
-              setPage(next)
             }}
             onKeyDown={(event) => {
               if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+              const track = event.currentTarget
+              const direction = event.key === 'ArrowRight' ? 1 : -1
+              const bay = (event.target as HTMLElement).closest('.door-bay')
               event.preventDefault()
-              registerHorizontalInput()
-              scrollToPage(event.currentTarget, page + (event.key === 'ArrowRight' ? 1 : -1))
+              if (bay) {
+                const sibling = direction === 1 ? bay.nextElementSibling : bay.previousElementSibling
+                const button = sibling?.querySelector<HTMLButtonElement>('.door-button')
+                if (button) {
+                  keepDoorInView(track, button)
+                  button.focus({ preventScroll: true })
+                }
+              } else {
+                const [first, second] = track.querySelectorAll<HTMLElement>('.door-bay')
+                track.scrollBy({ left: direction * (second.offsetLeft - first.offsetLeft), behavior: 'instant' })
+              }
             }}
-            onWheel={(event) => {
-              if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) registerHorizontalInput()
-            }}
-            onTouchMove={registerHorizontalInput}
             onPointerDown={(event) => {
               if (event.pointerType !== 'mouse' || event.button !== 0) return
-              drag.current = { pointerId: event.pointerId, x: event.clientX, start: event.currentTarget.scrollLeft }
+              const track = event.currentTarget
+              track.scrollTo({ left: track.scrollLeft, behavior: 'instant' })
+              drag.current = {
+                pointerId: event.pointerId, startX: event.clientX, startOffset: track.scrollLeft,
+                lastX: event.clientX, lastTime: event.timeStamp, speed: 0,
+              }
             }}
             onPointerMove={(event) => {
               const start = drag.current
               const track = event.currentTarget
               if (start?.pointerId !== event.pointerId || event.buttons !== 1) return
-              const delta = start.x - event.clientX
+              const delta = start.startX - event.clientX
               if (!track.hasPointerCapture(event.pointerId)) {
                 if (Math.abs(delta) < 8) return
                 track.setPointerCapture(event.pointerId)
                 track.setAttribute('data-dragging', '')
+                setPointer(undefined)
+                setFocus(undefined)
               }
-              registerHorizontalInput()
-              track.scrollTo({ left: start.start + delta, behavior: 'instant' })
+              const elapsed = Math.max(1, event.timeStamp - start.lastTime)
+              start.speed = (start.lastX - event.clientX) / elapsed
+              start.lastX = event.clientX
+              start.lastTime = event.timeStamp
+              track.scrollTo({ left: start.startOffset + delta, behavior: 'instant' })
             }}
             onPointerUp={finishDrag}
-            onPointerCancel={(event) => finishDrag(event, true)}
+            onPointerCancel={(event) => finishDrag(event, false)}
+            onLostPointerCapture={(event) => finishDrag(event, false)}
             onPointerLeave={(event) => {
               if (!event.currentTarget.hasPointerCapture(event.pointerId)) drag.current = undefined
             }}
           >
-            {doorPages.map((doors, pageIndex) => (
-              <div className="door-slide" key={pageIndex} inert={page !== pageIndex} aria-hidden={page !== pageIndex}>
-                <div className="door-formation" data-page={pageIndex} data-isolated={Boolean(focused)}>
-                  {doors.map((door, index) => {
-                    const Icon = projectIcons[door.id]
-                    const selected = focused === door.id
-                    return (
-                      <div className="door-bay" data-door-bay={door.id} data-focused={selected} data-selected={activeDoor === door.id} key={door.id}>
-                        <button
-                          type="button"
-                          className="door-button"
-                          data-door={door.id}
-                          data-focused={selected}
-                          aria-label={`Entrar em ${door.title}`}
-                          aria-describedby={selected ? `hint-${door.id}` : undefined}
-                          aria-disabled={Boolean(activeDoor)}
-                          onFocus={(event) => {
-                            if (event.currentTarget.matches(':focus-visible')) {
-                              setPointer(undefined)
-                              setFocus(door.id)
-                            }
-                          }}
-                          onBlur={() => setFocus(undefined)}
-                          onPointerEnter={(event) => {
-                            if (event.pointerType === 'mouse') setPointer(door.id)
-                          }}
-                          onPointerLeave={() => setPointer(undefined)}
-                          onClick={(event) => {
-                            horizontalInputUntil.current = 0
-                            const track = event.currentTarget.closest<HTMLDivElement>('.door-track')
-                            if (track) scrollToPage(track, pageIndex, 'instant')
-                            setPointer(undefined)
-                            setFocus(undefined)
-                            enter(door.id)
-                          }}
-                        >
-                          <DoorFace index={door.index} title={door.title} />
-                          <span className="door-enter" aria-hidden="true">Entrar <MoveRight size={13} /></span>
-                        </button>
-                        <div className="door-note" data-side={index < 2 ? 'right' : 'left'} aria-hidden={!selected} id={`hint-${door.id}`}>
-                          <Icon className="door-note-icon" size={24} strokeWidth={1.45} aria-hidden="true" />
-                          <p className="door-note-index">{door.index} / {projectCount}</p>
-                          <h3>{door.title}</h3>
-                          <p className="door-note-subtitle">{door.subtitle}</p>
-                          <ul>
-                            {door.highlights.map((highlight) => (
-                              <li key={highlight}><MoveRight size={14} aria-hidden="true" />{highlight}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      </div>
-                    )
-                  })}
-                  {pageIndex === 1 && lockedDoors.map((index) => <LockedDoor key={index} index={index} />)}
-                </div>
-              </div>
-            ))}
+            <div className="door-formation" data-isolated={Boolean(focused)}>
+              {doors.map((door) => {
+                const Icon = projectIcons[door.id]
+                const selected = focused === door.id
+                return (
+                  <div className="door-bay" data-door-bay={door.id} data-focused={selected} data-selected={activeDoor === door.id} key={door.id}>
+                    <button
+                      type="button"
+                      className="door-button"
+                      data-door={door.id}
+                      data-focused={selected}
+                      aria-label={`Entrar em ${door.title}`}
+                      aria-describedby={selected ? `hint-${door.id}` : undefined}
+                      aria-disabled={Boolean(activeDoor)}
+                      onFocus={(event) => {
+                        if (event.currentTarget.matches(':focus-visible')) {
+                          setPointer(undefined)
+                          positionNote(event.currentTarget)
+                          setFocus(door.id)
+                        }
+                      }}
+                      onBlur={() => setFocus(undefined)}
+                      onPointerEnter={(event) => {
+                        if (event.pointerType === 'mouse') {
+                          positionNote(event.currentTarget)
+                          setPointer(door.id)
+                        }
+                      }}
+                      onPointerLeave={() => setPointer(undefined)}
+                      onClick={(event) => {
+                        const track = trackRef.current
+                        if (track) {
+                          keepDoorInView(track, event.currentTarget)
+                          roomOffset.current = track.scrollLeft
+                        }
+                        setPointer(undefined)
+                        setFocus(undefined)
+                        enter(door.id)
+                      }}
+                    >
+                      <DoorFace index={door.index} title={door.title} />
+                      <span className="door-enter" aria-hidden="true">Entrar <MoveRight size={13} /></span>
+                    </button>
+                    <div className="door-note" data-side={selected ? noteSide : 'right'} aria-hidden={!selected} id={`hint-${door.id}`}>
+                      <Icon className="door-note-icon" size={24} strokeWidth={1.45} aria-hidden="true" />
+                      <p className="door-note-index">{door.index} / {projectCount}</p>
+                      <h3>{door.title}</h3>
+                      <p className="door-note-subtitle">{door.subtitle}</p>
+                      <ul>
+                        {door.highlights.map((highlight) => (
+                          <li key={highlight}><MoveRight size={14} aria-hidden="true" />{highlight}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )
+              })}
+              {lockedDoors.map((index) => <LockedDoor key={index} index={index} />)}
+            </div>
           </div>
         </div>
         <button className="gallery-contact" type="button" onClick={advance}>

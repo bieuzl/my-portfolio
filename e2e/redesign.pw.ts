@@ -282,14 +282,14 @@ test('revela as portas e preserva o movimento do hero em quatro pontos do scroll
     const png = await capture(page, info, `hero-portas-${step}`)
     await assertBlackPixels(page, png, [[0, 140], [1439, 450], [0, 850]])
     heroStates.push(Number(await page.locator('.hero-type').evaluate((node) => getComputedStyle(node).opacity)))
-    doorStates.push(await page.locator('.door-formation[data-page="0"] .door-bay').evaluateAll((nodes) => nodes.map((node) => Number(getComputedStyle(node).opacity))))
+    doorStates.push(await page.locator('.door-formation .door-bay').evaluateAll((nodes) => nodes.map((node) => Number(getComputedStyle(node).opacity))))
   }
   expect(heroStates[0]).toBe(1)
   expect(heroStates[1]).toBeGreaterThan(heroStates[2])
   expect(heroStates[3]).toBeLessThan(heroStates[2])
-  expect(doorStates[0]).toEqual([0, 0, 0, 0])
+  expect(doorStates[0]).toEqual(Array(9).fill(0))
   expect(doorStates[1][0]).toBeGreaterThan(doorStates[1][3])
-  expect(doorStates[3]).toEqual([1, 1, 1, 1])
+  expect(doorStates[3]).toEqual(Array(9).fill(1))
 
 
 })
@@ -303,16 +303,18 @@ for (const [width, height, reducedMotion] of [[1440, 900, 'no-preference'], [320
 
     const gallery = page.locator('#doors')
     const track = gallery.getByRole('group', { name: 'Carrossel de projetos' })
-    await expect(gallery.getByRole('button', { name: /^Entrar em / })).toHaveCount(4)
+    const bays = track.locator('.door-formation > .door-bay')
+    await expect(bays).toHaveCount(9)
+    await expect(track.getByRole('button', { name: /^Entrar em / })).toHaveCount(5)
     const initialY = await page.evaluate(() => scrollY)
+    const firstX = (await bays.first().boundingBox())!.x
     await track.hover({ position: { x: width / 2, y: 200 } })
-    await page.mouse.wheel(width, 0)
-    await expect(gallery.locator('.gallery-pagination')).toContainText('2 / 2')
-    await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBe(width)
+    await page.mouse.wheel(90, 0)
+    await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBe(90)
+    expect((await bays.first().boundingBox())!.x).toBeCloseTo(firstX - 90)
     expect(await page.evaluate(() => scrollY)).toBe(initialY)
-    await expect(gallery.getByRole('button', { name: /^Entrar em / })).toHaveCount(1)
 
-    const locked = gallery.getByRole('button', { name: /Porta \d+ trancada/ })
+    const locked = track.getByRole('button', { name: /Porta \d+ trancada/ })
     await expect(locked).toHaveCount(4)
     for (const button of await locked.all()) {
       await button.focus()
@@ -328,29 +330,38 @@ for (const [width, height, reducedMotion] of [[1440, 900, 'no-preference'], [320
     }
 
     const prune = gallery.getByRole('button', { name: 'Entrar em Prune' })
+    await prune.scrollIntoViewIfNeeded()
     await prune.click()
     await phase(page, 'room')
+    const roomOffset = await gallery.locator('.door-track').evaluate((node) => node.scrollLeft)
     const room = page.getByRole('region', { name: 'Prune' })
     await expect(room.getByRole('heading', { level: 1 })).toHaveText('Prune')
     await expect(room.getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute('href', 'https://github.com/bieuzl/prune')
     await expect(room.locator('.case-chapter')).toHaveCount(4)
     await page.keyboard.press('Escape')
     await expect(prune).toBeFocused()
+    await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBe(roomOffset)
     await page.keyboard.press('ArrowLeft')
-    await expect(gallery.locator('.gallery-pagination')).toContainText('1 / 2')
-    await expect(track).toBeFocused()
-    await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBe(0)
-    await expect(gallery.getByRole('button', { name: /^Entrar em / })).toHaveCount(4)
+    await expect(track.getByRole('button', { name: 'Entrar em Sabor Local' })).toBeFocused()
+    await track.focus()
+    const beforeKey = await track.evaluate((node) => node.scrollLeft)
+    await page.keyboard.press('ArrowLeft')
+    await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBeLessThan(beforeKey)
 
-    const firstDoor = gallery.getByRole('button', { name: 'Entrar em Ayllu' })
-    const bounds = (await firstDoor.boundingBox())!
+    await track.evaluate((node) => node.scrollTo({ left: 0, behavior: 'instant' }))
+    const bounds = (await track.getByRole('button', { name: 'Entrar em Ayllu' }).boundingBox())!
     const x = bounds.x + bounds.width / 2
     const y = bounds.y + bounds.height / 2
     await page.mouse.move(x, y)
     await page.mouse.down()
     await page.mouse.move(x - 65, y, { steps: 5 })
+    await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBe(65)
     await page.mouse.up()
-    await expect(gallery.locator('.gallery-pagination')).toContainText('2 / 2')
+    if (reducedMotion === 'reduce') {
+      expect(await track.evaluate((node) => node.scrollLeft)).toBe(65)
+    } else {
+      await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBeGreaterThan(65)
+    }
     await expect(page.locator('.portfolio')).toHaveAttribute('data-journal-phase', 'corridor')
   })
 }

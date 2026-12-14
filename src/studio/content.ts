@@ -54,7 +54,7 @@ const financerFiles = financer + '/blob/03e8d19c0f69a8c244433591c711647d16cf92f3
 const saborFiles = sabor + '/blob/f3a833be6e19d538800d24761f374dc8c4e7fdb9/'
 const pruneFiles = prune + '/blob/236ba07f8f657676f6997d15e5d923d960921b4c/'
 
-export const originalDoors: readonly Door[] = [
+const originalDoors: readonly Door[] = [
   {
     id: 'ayllu', index: '01', title: 'Ayllu',
     subtitle: 'Orquestrador multiagente de inteligência artificial',
@@ -267,7 +267,7 @@ export const originalDoors: readonly Door[] = [
   },
 ]
 
-export const pruneDoor: Door = {
+const pruneDoor: Door = {
   id: 'prune', index: '05', title: 'Prune',
   subtitle: 'Otimização de contexto para agentes de IA',
   summary: 'Kit de código aberto que reduz o volume de contexto enviado a agentes de programação. Combina instruções de uso com ferramentas que compactam saídas de terminal e respostas de ferramentas.',

@@ -9,7 +9,7 @@ import { Room } from './studio/Room'
 import { About, Contact, Experience, Stack } from './studio/Sections'
 import { initialJourney, journeyReducer } from './studio/journey'
 import type { DoorId } from './studio/journey'
-import { getStudioDestination, useStudioScroll } from './studio/scroll'
+import { getStudioStart, saveStudioPosition, useStudioScroll } from './studio/scroll'
 import type { Destination } from './studio/scroll'
 import { useReducedMotion } from './studio/useReducedMotion'
 
@@ -17,8 +17,8 @@ gsap.registerPlugin(useGSAP, ScrollTrigger)
 
 export default function App() {
   const reduced = useReducedMotion()
-  const [initialDestination] = useState(() => getStudioDestination(window.location.hash))
-  const [journey, dispatch] = useReducer(journeyReducer, reduced || initialDestination ? { phase: 'hero' } : initialJourney)
+  const [initial] = useState(getStudioStart)
+  const [journey, dispatch] = useReducer(journeyReducer, reduced || initial.skipIntro ? { phase: 'hero' } : initialJourney)
   const { phase } = journey
   const selectedDoor = 'door' in journey ? journey.door : undefined
   const page = useRef<HTMLDivElement>(null)
@@ -91,14 +91,16 @@ export default function App() {
     fromRoom.current = undefined
   }, [phase, scrollTo])
 
+  useLayoutEffect(() => {
+    if (typeof initial.target === 'number') scroll(initial.target, true)
+    else if (initial.target) scrollTo(initial.target, true)
+    ScrollTrigger.update()
+  }, [initial, scroll, scrollTo])
+
   useEffect(() => {
-    if (!initialDestination) return
-    const frame = requestAnimationFrame(() => {
-      ScrollTrigger.refresh()
-      scrollTo(initialDestination, true)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [initialDestination, scrollTo])
+    window.addEventListener('pagehide', saveStudioPosition)
+    return () => window.removeEventListener('pagehide', saveStudioPosition)
+  }, [])
 
   useGSAP(() => {
     const gallery = corridor.current

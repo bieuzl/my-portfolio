@@ -280,9 +280,9 @@ test('revela as portas e preserva o movimento do hero em quatro pontos do scroll
     await page.waitForFunction((y) => Math.abs(window.scrollY - y) <= 2, galleryTop * step / 100)
     await page.waitForTimeout(90)
     const png = await capture(page, info, `hero-portas-${step}`)
-    await assertBlackPixels(page, png, [[0, 140], [1439, 140], [0, 850]])
+    await assertBlackPixels(page, png, [[0, 105], [1439, 105], [0, 140]])
     heroStates.push(Number(await page.locator('.hero-type').evaluate((node) => getComputedStyle(node).opacity)))
-    doorStates.push(await page.locator('.door-formation .door-bay').evaluateAll((nodes) => nodes.map((node) => Number(getComputedStyle(node).opacity))))
+    doorStates.push(await page.locator('.door-formation[data-cycle="0"] .door-bay').evaluateAll((nodes) => nodes.map((node) => Number(getComputedStyle(node).opacity))))
   }
   expect(heroStates[0]).toBe(1)
   expect(heroStates[1]).toBeGreaterThan(heroStates[2])
@@ -307,14 +307,15 @@ for (const [width, height, reducedMotion] of [[1440, 900, 'no-preference'], [320
     expect(trackBounds.x).toBe(0)
     expect(trackBounds.width).toBe(width)
     await expect(track).toHaveCSS('mask-image', 'none')
-    const bays = track.locator('.door-formation > .door-bay')
+    const bays = track.locator('.door-formation[data-cycle="0"] > .door-bay')
     await expect(bays).toHaveCount(9)
     await expect(track.getByRole('button', { name: /^Entrar em / })).toHaveCount(5)
     const initialY = await page.evaluate(() => scrollY)
+    const initialX = await track.evaluate((node) => node.scrollLeft)
     const firstX = (await bays.first().boundingBox())!.x
     await track.hover({ position: { x: width / 2, y: 200 } })
     await page.mouse.wheel(90, 0)
-    await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBe(90)
+    await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBe(initialX + 90)
     expect((await bays.first().boundingBox())!.x).toBeCloseTo(firstX - 90)
     expect(await page.evaluate(() => scrollY)).toBe(initialY)
 
@@ -352,21 +353,72 @@ for (const [width, height, reducedMotion] of [[1440, 900, 'no-preference'], [320
     await page.keyboard.press('ArrowLeft')
     await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBeLessThan(beforeKey)
 
-    await track.evaluate((node) => node.scrollTo({ left: 0, behavior: 'instant' }))
+    await track.evaluate((node, left) => node.scrollTo({ left, behavior: 'instant' }), initialX)
     const bounds = (await track.getByRole('button', { name: 'Entrar em Ayllu' }).boundingBox())!
     const x = bounds.x + bounds.width / 2
     const y = bounds.y + bounds.height / 2
     await page.mouse.move(x, y)
     await page.mouse.down()
     await page.mouse.move(x - 65, y, { steps: 5 })
-    await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBe(65)
+    await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBe(initialX + 65)
     await page.mouse.up()
     if (reducedMotion === 'reduce') {
-      expect(await track.evaluate((node) => node.scrollLeft)).toBe(65)
+      expect(await track.evaluate((node) => node.scrollLeft)).toBe(initialX + 65)
     } else {
-      await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBeGreaterThan(65)
+      await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBeGreaterThan(initialX + 65)
     }
     await expect(page.locator('.portfolio')).toHaveAttribute('data-journal-phase', 'corridor')
+  })
+}
+
+test('a fileira repete as portas nos dois sentidos', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('./#doors')
+  await phase(page, 'corridor')
+
+  const track = page.getByRole('group', { name: 'Carrossel de projetos' })
+  const cycle = await track.evaluate((node) => node.scrollLeft)
+  expect(cycle).toBeGreaterThan(1440)
+  await track.hover({ position: { x: 700, y: 200 } })
+  await track.evaluate((node, width) => node.scrollTo({ left: width * 2 - 34, behavior: 'instant' }), cycle)
+  await page.mouse.wheel(75, 0)
+  await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBe(cycle + 41)
+
+  await track.evaluate((node, width) => node.scrollTo({ left: width + 34, behavior: 'instant' }), cycle)
+  await page.mouse.wheel(-75, 0)
+  await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBe(cycle * 2 - 41)
+
+  const repeated = track.locator('[data-cycle="1"] [data-door-bay="ayllu"] .door-button')
+  await repeated.click()
+  await phase(page, 'room')
+  await expect(page.getByRole('region', { name: 'Ayllu' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(track.getByRole('button', { name: 'Entrar em Ayllu' })).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(track.getByRole('button', { name: 'Porta 09 trancada' })).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(track.getByRole('button', { name: 'Entrar em Ayllu' })).toBeFocused()
+})
+
+for (const hash of ['', '#doors']) {
+  test(`recarrega na posição atual ${hash || 'sem âncora'} e adia o retrato`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('./#doors')
+    await phase(page, 'corridor')
+    await showSection(page, '#about')
+    await page.evaluate((fragment) => window.history.replaceState(history.state, '', location.pathname + fragment), hash)
+    const offset = await page.evaluate(() => scrollY)
+    expect(offset).toBeGreaterThan(900)
+
+    await page.reload()
+    await phase(page, 'corridor')
+    await expect.poll(() => page.evaluate((top) => Math.abs(scrollY - top), offset)).toBeLessThanOrEqual(2)
+    await expect(page.locator('.portrait-canvas')).not.toHaveAttribute('data-particles', /.+/)
+    expect(await page.evaluate(() => performance.getEntriesByType('resource').some(({ name }) => name.includes('portrait.worker')))).toBe(false)
+
+    await showSection(page, '#home')
+    await expect(page.locator('.portrait-canvas')).toHaveAttribute('data-particles', /^\d+$/)
   })
 }
 

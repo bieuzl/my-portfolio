@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { preload } from 'react-dom'
 import portraitUrl from '../assets/gabriel-particles.png'
 import { createPortraitScene, type PortraitLayout, type PortraitPointer } from './portrait-engine'
 import type { PortraitCommand, PortraitUpdate } from './portrait.worker'
@@ -8,7 +7,6 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const entryStartTime = useRef<number | null>(null)
   const publishEntry = useRef<((time: number | null) => void) | null>(null)
-  preload(portraitUrl, { as: 'image' })
 
   useLayoutEffect(() => {
     entryStartTime.current = visible ? performance.now() : null
@@ -23,7 +21,7 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
     if (!context) return
     canvas.dataset.renderer = 'canvas2d'
 
-    const image = new Image()
+    let image: HTMLImageElement | undefined
     let worker: Worker | undefined
     let scene: ReturnType<typeof createPortraitScene> | undefined
     let disposed = false
@@ -62,7 +60,7 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
         heroTop = hero!.getBoundingClientRect().top + window.scrollY
         needsLayout = false
         send({ type: 'layout', layout, reduced })
-        if (!worker && image.naturalWidth) {
+        if (!worker && image?.naturalWidth) {
           scene = createPortraitScene(image, layout, !reduced, (columns, rows) => {
             const sample = document.createElement('canvas')
             sample.width = columns
@@ -98,36 +96,40 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
       needsLayout = true
     }
 
-    if (typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function') {
-      try {
-        worker = new Worker(new URL('./portrait.worker.ts', import.meta.url), { type: 'module' })
-        publishEntry.current = time => send({ type: 'entry', time: time === null ? null : performance.timeOrigin + time })
-        publishEntry.current(entryStartTime.current)
-        worker.onerror = fallBackToMainThread
-        worker.onmessage = ({ data }: MessageEvent<PortraitUpdate>) => {
-          if (data.type === 'layout') {
-            sizeCanvas(data.width, data.height, data.count)
-          } else {
-            context.putImageData(new ImageData(data.data, data.width, data.height), data.x, data.y)
-            send({ type: 'recycle', buffer: data.data.buffer }, [data.data.buffer])
+    const startPortrait = () => {
+      const portrait = new Image()
+      image = portrait
+      if (typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function') {
+        try {
+          worker = new Worker(new URL('./portrait.worker.ts', import.meta.url), { type: 'module' })
+          publishEntry.current = time => send({ type: 'entry', time: time === null ? null : performance.timeOrigin + time })
+          publishEntry.current(entryStartTime.current)
+          worker.onerror = fallBackToMainThread
+          worker.onmessage = ({ data }: MessageEvent<PortraitUpdate>) => {
+            if (data.type === 'layout') {
+              sizeCanvas(data.width, data.height, data.count)
+            } else {
+              context.putImageData(new ImageData(data.data, data.width, data.height), data.x, data.y)
+              send({ type: 'recycle', buffer: data.data.buffer }, [data.data.buffer])
+            }
           }
+        } catch {
+          fallBackToMainThread()
         }
-      } catch {
-        fallBackToMainThread()
       }
-    }
 
-    image.onload = () => {
-      if (worker) {
-        void createImageBitmap(image).then(bitmap => {
-          if (disposed || !worker) bitmap.close()
-          else send({ type: 'image', image: bitmap }, [bitmap])
-        }, () => fallBackToMainThread())
-      } else {
-        needsLayout = true
+      portrait.onload = () => {
+        if (worker) {
+          void createImageBitmap(portrait).then(bitmap => {
+            if (disposed || !worker) bitmap.close()
+            else send({ type: 'image', image: bitmap }, [bitmap])
+          }, () => fallBackToMainThread())
+        } else {
+          needsLayout = true
+        }
       }
+      portrait.src = portraitUrl
     }
-    image.src = portraitUrl
 
     const movePointer = (event: PointerEvent) => {
       if (inView && event.pointerType !== 'touch') pointer = { x: event.clientX, y: event.clientY }
@@ -135,6 +137,7 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
     const clearPointer = () => { pointer = null }
     const intersection = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting && entry.intersectionRatio > 0
+      if (inView && !image) startPortrait()
       send({ type: 'visibility', active: inView })
       if (inView) {
         queue()
@@ -163,7 +166,7 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
       cancelAnimationFrame(frame)
       worker?.terminate()
       publishEntry.current = null
-      image.onload = null
+      if (image) image.onload = null
       window.removeEventListener('pointermove', movePointer)
       window.removeEventListener('pointerleave', clearPointer)
       document.documentElement.removeEventListener('pointerleave', clearPointer)

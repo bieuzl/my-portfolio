@@ -72,9 +72,12 @@ a { text-decoration: none; }
 .gallery-hint { max-width: 26ch; color: var(--ink-soft); font-size: 0.875rem; line-height: 1.5; }
 
 .door-track {
+  --door-gap: clamp(23px, 3.3vw, 46px);
   position: absolute;
   inset: 0 0 7%;
   display: flex;
+  gap: var(--door-gap);
+  padding-inline: var(--gutter);
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
@@ -94,8 +97,8 @@ a { text-decoration: none; }
   display: flex;
   flex: none;
   align-items: flex-end;
-  gap: clamp(23px, 3.3vw, 46px);
-  padding: 0 var(--gutter) clamp(28px, 5.5svh, 64px);
+  gap: var(--door-gap);
+  padding-bottom: clamp(28px, 5.5svh, 64px);
 }
 .door-bay {
   --door: #202020;
@@ -359,8 +362,8 @@ a { text-decoration: none; }
   .gallery-aside { justify-items: start; text-align: left; padding: 0; }
   .gallery-hint { display: none; }
   .gallery-floor { height: 11%; }
+  .door-track { --door-gap: 18px; }
   .door-formation {
-    gap: 18px;
     padding-bottom: clamp(72px, 19svh, 154px);
   }
   .door-bay[data-locked] .door-plaque svg { width: 9px; height: 9px; }

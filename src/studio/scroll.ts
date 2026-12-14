@@ -26,6 +26,37 @@ export function getStudioDestination(hash: string): Destination | undefined {
   return studioNavigation.find(([destination]) => destination === id)?.[0]
 }
 
+export function getStudioStart() {
+  const destination = getStudioDestination(window.location.hash)
+  const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
+  const reload = navigation?.type === 'reload'
+  let savedOffset: number | undefined
+  if (reload) {
+    try {
+      const saved = window.sessionStorage.getItem(studioScrollKey())
+      if (saved !== null && Number.isFinite(Number(saved)) && Number(saved) >= 0) savedOffset = Number(saved)
+    } catch {
+      // O navegador mantém a restauração nativa se o armazenamento estiver indisponível.
+    }
+  }
+  return {
+    target: savedOffset ?? destination,
+    skipIntro: savedOffset === undefined ? Boolean(destination || reload || window.scrollY) : savedOffset > 0 || Boolean(destination),
+  }
+}
+
+function studioScrollKey() {
+  return `portfolio-scroll:${window.location.pathname}${window.location.search}`
+}
+
+export function saveStudioPosition() {
+  try {
+    window.sessionStorage.setItem(studioScrollKey(), String(window.scrollY))
+  } catch {
+    // A rolagem continua disponível sem armazenamento de sessão.
+  }
+}
+
 export function useStudioScroll(reduced: boolean, locked: boolean) {
   const scroll = useRef<Lenis | null>(null)
 
@@ -52,10 +83,11 @@ export function useStudioScroll(reduced: boolean, locked: boolean) {
     else scroll.current?.start()
   }, [locked, reduced])
 
-  return useCallback((target: HTMLElement, immediate: boolean) => {
+  return useCallback((target: HTMLElement | number, immediate: boolean) => {
     const lenis = scroll.current
     if (!lenis) {
-      target.scrollIntoView({ block: 'start', behavior: 'instant' })
+      if (typeof target === 'number') window.scrollTo({ top: target, behavior: 'instant' })
+      else target.scrollIntoView({ block: 'start', behavior: 'instant' })
       return
     }
     lenis.resize()

@@ -143,17 +143,17 @@ export default function App() {
     const scale = 1.24 * Math.max(window.innerWidth / opening.width, window.innerHeight / (opening.height * 0.63))
     gsap.set(lens, { transformOrigin: `${centerX - frame.left}px ${centerY - frame.top}px` })
     const timeline = gsap.timeline({ paused: true })
-      .fromTo(lever, { rotation: 0 }, { rotation: 18, duration: 0.14, ease: 'power2.out' }, 0)
-      .to(lever, { rotation: 0, duration: 0.24, ease: 'power2.out' }, 0.19)
-      .fromTo(leaf, { rotationY: 0 }, { rotationY: 79, duration: 0.62, ease: 'power2.inOut' }, 0.11)
+      .fromTo(lever, { rotation: 0 }, { rotation: 18, duration: 0.11, ease: 'power2.out' }, 0)
+      .to(lever, { rotation: 0, duration: 0.18, ease: 'power2.out' }, 0.14)
+      .fromTo(leaf, { rotationY: 0 }, { rotationY: 79, duration: 0.48, ease: 'power2.inOut' }, 0.08)
       .fromTo(lens, { x: 0, y: 0, scale: 1 }, {
         x: window.innerWidth / 2 - centerX,
         y: window.innerHeight / 2 - centerY,
-        scale, duration: 0.76, ease: 'power3.inOut',
-      }, 0.52)
-      .fromTo(interior, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.29, ease: 'power1.inOut' }, 1.08)
+        scale, duration: 0.59, ease: 'power2.inOut',
+      }, 0.28)
+      .fromTo(interior, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.23, ease: 'power1.inOut' }, 0.73)
 
-    if (galleryControls?.length) timeline.fromTo(galleryControls, { opacity: 1 }, { opacity: 0, duration: 0.29 }, 0.74)
+    if (galleryControls?.length) timeline.fromTo(galleryControls, { opacity: 1 }, { opacity: 0, duration: 0.2 }, 0.49)
 
     if (phase === 'entering') timeline.eventCallback('onComplete', finish).play()
     else timeline.progress(1).eventCallback('onReverseComplete', finish).reverse()

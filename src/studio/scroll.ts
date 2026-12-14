@@ -63,7 +63,7 @@ export function useStudioScroll(reduced: boolean, locked: boolean) {
   useLayoutEffect(() => {
     if (reduced) return
 
-    const lenis = new Lenis({ autoRaf: false, syncTouch: false })
+    const lenis = new Lenis({ autoRaf: false, syncTouch: false, lerp: 0.18 })
     const unsubscribe = lenis.on('scroll', ScrollTrigger.update)
     const tick = (seconds: number) => lenis.raf(seconds * 1000)
 
@@ -91,6 +91,6 @@ export function useStudioScroll(reduced: boolean, locked: boolean) {
       return
     }
     lenis.resize()
-    lenis.scrollTo(target, { immediate, force: true, duration: 0.9 })
+    lenis.scrollTo(target, { immediate, force: true, duration: 0.55 })
   }, [])
 }

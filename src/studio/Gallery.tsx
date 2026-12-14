@@ -143,15 +143,12 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
             </div>
           </div>
           <div className="door-track" ref={trackRef} tabIndex={0} role="group" aria-label="Carrossel de projetos"
-            data-room-open={activeDoor ? '' : undefined}
             aria-describedby="door-slide-hint" aria-keyshortcuts="ArrowLeft ArrowRight" data-lenis-prevent-horizontal
             onScroll={(event) => {
               const track = event.currentTarget
               const max = track.scrollWidth - track.clientWidth
               const fraction = max ? Math.max(0, Math.min(1, track.scrollLeft / max)) : 0
               progress.current?.style.setProperty('--door-progress', String(fraction))
-              track.toggleAttribute('data-scrolled', track.scrollLeft > 8)
-              track.toggleAttribute('data-at-end', max - track.scrollLeft <= 8)
               setPointer(undefined)
             }}
             onKeyDown={(event) => {

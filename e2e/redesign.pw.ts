@@ -280,7 +280,7 @@ test('revela as portas e preserva o movimento do hero em quatro pontos do scroll
     await page.waitForFunction((y) => Math.abs(window.scrollY - y) <= 2, galleryTop * step / 100)
     await page.waitForTimeout(90)
     const png = await capture(page, info, `hero-portas-${step}`)
-    await assertBlackPixels(page, png, [[0, 140], [1439, 450], [0, 850]])
+    await assertBlackPixels(page, png, [[0, 140], [1439, 140], [0, 850]])
     heroStates.push(Number(await page.locator('.hero-type').evaluate((node) => getComputedStyle(node).opacity)))
     doorStates.push(await page.locator('.door-formation .door-bay').evaluateAll((nodes) => nodes.map((node) => Number(getComputedStyle(node).opacity))))
   }
@@ -303,6 +303,10 @@ for (const [width, height, reducedMotion] of [[1440, 900, 'no-preference'], [320
 
     const gallery = page.locator('#doors')
     const track = gallery.getByRole('group', { name: 'Carrossel de projetos' })
+    const trackBounds = (await track.boundingBox())!
+    expect(trackBounds.x).toBe(0)
+    expect(trackBounds.width).toBe(width)
+    await expect(track).toHaveCSS('mask-image', 'none')
     const bays = track.locator('.door-formation > .door-bay')
     await expect(bays).toHaveCount(9)
     await expect(track.getByRole('button', { name: /^Entrar em / })).toHaveCount(5)

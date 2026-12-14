@@ -73,20 +73,16 @@ a { text-decoration: none; }
 
 .door-track {
   position: absolute;
-  inset: 0 max(var(--gutter), calc((100% - 1160px) / 2)) 7%;
+  inset: 0 0 7%;
   display: flex;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  mask-image: linear-gradient(90deg, transparent, #000 var(--scroll-start, 0px), #000 calc(100% - var(--scroll-end, 22px)), transparent);
   cursor: grab;
   user-select: none;
 }
 .door-track::-webkit-scrollbar { display: none; }
-.door-track[data-scrolled] { --scroll-start: 22px; }
-.door-track[data-at-end] { --scroll-end: 0px; }
-.door-track[data-room-open] { mask-image: none; }
 .door-track:focus-visible { outline-offset: -3px; }
 .door-track[data-dragging] { cursor: grabbing; }
 .door-track[data-dragging] .door-button { cursor: grabbing; }
@@ -99,7 +95,7 @@ a { text-decoration: none; }
   flex: none;
   align-items: flex-end;
   gap: clamp(23px, 3.3vw, 46px);
-  padding: 0 12px clamp(28px, 5.5svh, 64px);
+  padding: 0 var(--gutter) clamp(28px, 5.5svh, 64px);
 }
 .door-bay {
   --door: #202020;

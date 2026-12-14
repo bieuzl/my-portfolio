@@ -282,7 +282,7 @@ test('revela as portas e preserva o movimento do hero em quatro pontos do scroll
     const png = await capture(page, info, `hero-portas-${step}`)
     await assertBlackPixels(page, png, [[0, 140], [1439, 450], [0, 850]])
     heroStates.push(Number(await page.locator('.hero-type').evaluate((node) => getComputedStyle(node).opacity)))
-    doorStates.push(await page.locator('.door-bay').evaluateAll((nodes) => nodes.map((node) => Number(getComputedStyle(node).opacity))))
+    doorStates.push(await page.locator('.door-formation[data-page="0"] .door-bay').evaluateAll((nodes) => nodes.map((node) => Number(getComputedStyle(node).opacity))))
   }
   expect(heroStates[0]).toBe(1)
   expect(heroStates[1]).toBeGreaterThan(heroStates[2])
@@ -302,11 +302,14 @@ for (const [width, height, reducedMotion] of [[1440, 900, 'no-preference'], [320
     await phase(page, 'corridor')
 
     const gallery = page.locator('#doors')
-    const next = gallery.getByRole('button', { name: 'Mais portas' })
-    const previous = gallery.getByRole('button', { name: 'Portas anteriores' })
+    const track = gallery.getByRole('group', { name: 'Carrossel de projetos' })
     await expect(gallery.getByRole('button', { name: /^Entrar em / })).toHaveCount(4)
-    await next.click()
+    const initialY = await page.evaluate(() => scrollY)
+    await track.hover({ position: { x: width / 2, y: 200 } })
+    await page.mouse.wheel(width, 0)
     await expect(gallery.locator('.gallery-pagination')).toContainText('2 / 2')
+    await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBe(width)
+    expect(await page.evaluate(() => scrollY)).toBe(initialY)
     await expect(gallery.getByRole('button', { name: /^Entrar em / })).toHaveCount(1)
 
     const locked = gallery.getByRole('button', { name: /Porta \d+ trancada/ })
@@ -333,9 +336,22 @@ for (const [width, height, reducedMotion] of [[1440, 900, 'no-preference'], [320
     await expect(room.locator('.case-chapter')).toHaveCount(4)
     await page.keyboard.press('Escape')
     await expect(prune).toBeFocused()
-    await previous.click()
+    await page.keyboard.press('ArrowLeft')
     await expect(gallery.locator('.gallery-pagination')).toContainText('1 / 2')
+    await expect(track).toBeFocused()
+    await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBe(0)
     await expect(gallery.getByRole('button', { name: /^Entrar em / })).toHaveCount(4)
+
+    const firstDoor = gallery.getByRole('button', { name: 'Entrar em Ayllu' })
+    const bounds = (await firstDoor.boundingBox())!
+    const x = bounds.x + bounds.width / 2
+    const y = bounds.y + bounds.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x - 65, y, { steps: 5 })
+    await page.mouse.up()
+    await expect(gallery.locator('.gallery-pagination')).toContainText('2 / 2')
+    await expect(page.locator('.portfolio')).toHaveAttribute('data-journal-phase', 'corridor')
   })
 }
 

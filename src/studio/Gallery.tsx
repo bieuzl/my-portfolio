@@ -43,7 +43,6 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
   const cycleWidth = useRef(0)
   const scrollLimit = useRef(0)
   const scrollEnd = useRef<number | undefined>(undefined)
-  const glide = useRef<gsap.core.Tween | undefined>(undefined)
   const roomOffset = useRef<number | undefined>(undefined)
   const drag = useRef<{
     pointerId: number
@@ -87,15 +86,7 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
     return () => observer.disconnect()
   }, [])
 
-  const stopGlide = () => {
-    glide.current?.kill()
-    glide.current = undefined
-  }
-
-  useEffect(() => () => {
-    window.clearTimeout(scrollEnd.current)
-    stopGlide()
-  }, [])
+  useEffect(() => () => window.clearTimeout(scrollEnd.current), [])
 
   const wrap = (track: HTMLDivElement, atEdge = false) => {
     const width = cycleWidth.current
@@ -108,17 +99,10 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
     const shift = left < start ? width : left >= end ? -width : 0
     if (!shift || left + shift < 0 || left + shift > limit) return
     const doorFocused = track.contains(document.activeElement) && document.activeElement !== track
-    if (!atEdge && (drag.current || glide.current || doorFocused)) return
-    stopGlide()
+    if (!atEdge && (drag.current || doorFocused)) return
     if (doorFocused) track.focus({ preventScroll: true })
     if (drag.current) drag.current.startOffset += shift
     track.scrollTo({ left: left + shift, behavior: 'instant' })
-  }
-
-  const settleScroll = (track: HTMLDivElement) => {
-    window.clearTimeout(scrollEnd.current)
-    scrollEnd.current = undefined
-    wrap(track)
   }
 
   const finishDrag = (event: ReactPointerEvent<HTMLDivElement>, coast = true) => {
@@ -132,17 +116,8 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
       wrap(track)
       return
     }
-    const momentum = Math.max(-100, Math.min(100, start.speed * 70))
-    const destination = Math.max(0, Math.min(scrollLimit.current, track.scrollLeft + momentum))
-    glide.current = gsap.to(track, {
-      scrollLeft: destination,
-      duration: 0.18,
-      ease: 'power2.out',
-      onComplete: () => {
-        glide.current = undefined
-        settleScroll(track)
-      },
-    })
+    const momentum = Math.max(-180, Math.min(180, start.speed * 115))
+    track.scrollBy({ left: momentum, behavior: 'auto' })
   }
 
   // As portas emergem do preto em perspectiva, escalonadas em profundidade.
@@ -243,13 +218,13 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
               if (width) progress.current?.style.setProperty('--door-progress', String((track.scrollLeft % width) / width))
               if (scrollEnd.current === undefined) setPointer(undefined)
               window.clearTimeout(scrollEnd.current)
-              scrollEnd.current = window.setTimeout(() => settleScroll(track), 90)
+              scrollEnd.current = window.setTimeout(() => {
+                scrollEnd.current = undefined
+                wrap(track)
+              }, 120)
             }}
-            onScrollEnd={(event) => settleScroll(event.currentTarget)}
-            onWheel={stopGlide}
             onKeyDown={(event) => {
               if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-              stopGlide()
               const track = event.currentTarget
               const direction = event.key === 'ArrowRight' ? 1 : -1
               const bay = (event.target as HTMLElement).closest('.door-bay')
@@ -268,9 +243,9 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
               }
             }}
             onPointerDown={(event) => {
-              stopGlide()
               if (event.pointerType !== 'mouse' || event.button !== 0) return
               const track = event.currentTarget
+              track.scrollTo({ left: track.scrollLeft, behavior: 'instant' })
               drag.current = {
                 pointerId: event.pointerId, startX: event.clientX, startOffset: track.scrollLeft,
                 lastX: event.clientX, lastTime: event.timeStamp, speed: 0,
@@ -282,7 +257,7 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
               if (start?.pointerId !== event.pointerId || event.buttons !== 1) return
               const delta = start.startX - event.clientX
               if (!track.hasPointerCapture(event.pointerId)) {
-                if (Math.abs(delta) < 5) return
+                if (Math.abs(delta) < 8) return
                 track.setPointerCapture(event.pointerId)
                 track.setAttribute('data-dragging', '')
                 setPointer(undefined)
@@ -306,12 +281,6 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
                 {doors.map((door) => {
                   const Icon = projectIcons[door.id]
                   const selected = focused === door.id && focusedCopy === copy
-                  const showPreview = (event: ReactPointerEvent<HTMLButtonElement>) => {
-                    if (event.pointerType !== 'mouse' || scrollEnd.current !== undefined || drag.current || glide.current ||
-                      (pointer?.door === door.id && pointer.copy === copy)) return
-                    positionNote(event.currentTarget)
-                    setPointer({ door: door.id, copy })
-                  }
                   return (
                     <div className="door-bay" data-door-bay={door.id} data-focused={selected} data-selected={copy === 0 && activeDoor === door.id} key={door.id}>
                       <button
@@ -331,12 +300,15 @@ export function Gallery({ corridor, camera, activeDoor, enter, advance }: Galler
                           }
                         }}
                         onBlur={() => setFocus(undefined)}
-                        onPointerEnter={showPreview}
-                        onPointerMove={showPreview}
+                        onPointerEnter={(event) => {
+                          if (event.pointerType === 'mouse' && scrollEnd.current === undefined && !drag.current) {
+                            positionNote(event.currentTarget)
+                            setPointer({ door: door.id, copy })
+                          }
+                        }}
                         onPointerLeave={() => setPointer(undefined)}
                         onMouseDown={copy === 0 ? undefined : (event) => event.preventDefault()}
                         onClick={(event) => {
-                          stopGlide()
                           const track = trackRef.current
                           if (track) {
                             const original = track.querySelector<HTMLButtonElement>(`[data-door="${door.id}"]`)

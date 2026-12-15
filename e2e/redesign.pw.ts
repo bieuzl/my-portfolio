@@ -282,6 +282,7 @@ test('revela as portas e preserva o movimento do hero em quatro pontos do scroll
     const png = await capture(page, info, `hero-portas-${step}`)
     await assertBlackPixels(page, png, [[0, 105], [1439, 105], [0, 140]])
     heroStates.push(Number(await page.locator('.hero-type').evaluate((node) => getComputedStyle(node).opacity)))
+    if (step >= 70) await expect(page.locator('.portrait-canvas')).toHaveCSS('opacity', '0')
     doorStates.push(await page.locator('.door-formation[data-cycle="0"] .door-bay').evaluateAll((nodes) => nodes.map((node) => Number(getComputedStyle(node).opacity))))
   }
   expect(heroStates[0]).toBe(1)
@@ -290,8 +291,8 @@ test('revela as portas e preserva o movimento do hero em quatro pontos do scroll
   expect(doorStates[0]).toEqual(Array(9).fill(0))
   expect(doorStates[1][0]).toBeGreaterThan(doorStates[1][3])
   expect(doorStates[3]).toEqual(Array(9).fill(1))
-
-
+  await jump(page, 0)
+  await expect(page.locator('.portrait-canvas')).toHaveCSS('opacity', '1')
 })
 
 for (const [width, height, reducedMotion] of [[1440, 900, 'no-preference'], [320, 640, 'reduce']] as const) {

@@ -17,6 +17,7 @@ const toneCount = 48
 const radiusCount = 9
 const entryDuration = 1900
 const maxEntryDelay = 350
+export const portraitExitProgress = 0.58
 
 interface Particle {
   homeX: number
@@ -259,6 +260,8 @@ export function createPortraitScene(image: PortraitImage, layout: PortraitLayout
     const scrollChanged = scrollProgress !== lastProgress
     lastProgress = scrollProgress
     const mouseStrength = 1 - smoothstep(0.12, 0.5, scrollProgress)
+    const edgeFade = smoothstep(0.14, 0.55, scrollProgress)
+    const bottomFadeStart = height - clamp(height * 0.13, 68, 130)
     if (!placing && !firstFrame && !moving && !(pointer && mouseStrength) && !scrollChanged) {
       lastTime = 0
       return
@@ -300,7 +303,8 @@ export function createPortraitScene(image: PortraitImage, layout: PortraitLayout
       if (!firstFrame && !scrollChanged && !repelling && x === targetX && y === targetY && !particle.vx && !particle.vy) continue
 
       if (scrollChanged) {
-        const opacity = (1 - 0.24 * spread) * (1 - smoothstep(particle.fadeStart, 1, scrollProgress))
+        const edgeOpacity = targetY > bottomFadeStart ? 1 - edgeFade * smoothstep(bottomFadeStart, height, targetY) : 1
+        const opacity = (1 - 0.24 * spread) * (1 - smoothstep(particle.fadeStart, 1, scrollProgress)) * edgeOpacity
         particle.drawTone = Math.round(particle.tone * opacity)
         particle.drawSize = clamp(Math.round(particle.size + spread * particle.sizeShift), 0, radiusCount - 1)
       }

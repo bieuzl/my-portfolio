@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import portraitUrl from '../assets/gabriel-particles.png'
-import { createPortraitScene, type PortraitLayout, type PortraitPointer } from './portrait-engine'
+import { createPortraitScene, portraitExitProgress, type PortraitLayout, type PortraitPointer } from './portrait-engine'
 import type { PortraitCommand, PortraitUpdate } from './portrait.worker'
 
 export function PortraitParticles({ visible, reduced }: { visible: boolean; reduced: boolean }) {
@@ -26,6 +26,7 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
     let scene: ReturnType<typeof createPortraitScene> | undefined
     let disposed = false
     let inView = false
+    let rendering = false
     let frame = 0
     let needsLayout = true
     let layout: PortraitLayout | undefined
@@ -36,6 +37,13 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
 
     function send(command: PortraitCommand, transfer: Transferable[] = []) {
       worker?.postMessage(command, transfer)
+    }
+
+    function setRendering(active: boolean) {
+      if (active === rendering) return
+      rendering = active
+      send({ type: 'visibility', active })
+      if (!active) sentPointer = null
     }
 
     function sizeCanvas(width: number, height: number, count: number) {
@@ -50,7 +58,6 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
 
     function tick(time: number) {
       frame = 0
-      if (!worker) queue()
       if (needsLayout || !layout) {
         const { clientWidth: width, clientHeight: height } = canvas!
         if (!width || !height) return
@@ -71,6 +78,11 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
         }
       }
 
+      const scrollProgress = reduced ? 0 : Math.min(1, Math.max(0, (window.scrollY - heroTop) / layout.height))
+      setRendering(scrollProgress < portraitExitProgress)
+      if (!rendering) return
+      if (!worker) queue()
+
       const rect = pointer && canvas!.getBoundingClientRect()
       const localPointer = pointer && rect?.width && rect.height
         ? {
@@ -79,7 +91,6 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
         }
         : null
 
-      const scrollProgress = reduced ? 0 : Math.min(1, Math.max(0, (window.scrollY - heroTop) / layout.height))
       if (scrollProgress !== sentProgress || localPointer?.x !== sentPointer?.x || localPointer?.y !== sentPointer?.y) {
         send({ type: 'motion', pointer: localPointer, scrollProgress })
         sentPointer = localPointer
@@ -110,7 +121,7 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
             if (data.type === 'layout') {
               sizeCanvas(data.width, data.height, data.count)
             } else {
-              context.putImageData(new ImageData(data.data, data.width, data.height), data.x, data.y)
+              if (rendering) context.putImageData(new ImageData(data.data, data.width, data.height), data.x, data.y)
               send({ type: 'recycle', buffer: data.data.buffer }, [data.data.buffer])
             }
           }
@@ -145,14 +156,13 @@ export function PortraitParticles({ visible, reduced }: { visible: boolean; redu
     const intersection = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting && entry.intersectionRatio > 0
       if (inView && !image) startPortrait()
-      send({ type: 'visibility', active: inView })
       if (inView) {
         queue()
       } else {
         cancelAnimationFrame(frame)
         frame = 0
         clearPointer()
-        sentPointer = null
+        setRendering(false)
       }
     }, { threshold: [0, Number.EPSILON] })
     intersection.observe(hero)

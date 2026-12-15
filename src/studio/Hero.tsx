@@ -4,6 +4,7 @@ import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
 import { ArrowRight } from 'lucide-react'
 import { PortraitParticles } from './PortraitParticles'
+import { portraitExitProgress } from './portrait-engine'
 import './hero.css'
 
 gsap.registerPlugin(useGSAP, Flip)
@@ -230,8 +231,10 @@ export function Hero({ ready, reduced, reveal, openDoors }: HeroProps) {
       defaults: { ease: 'none' },
       scrollTrigger: { id: 'hero-recede', trigger: hero.current, start: 'top top', end: 'bottom top', scrub: true },
     })
-      .to('.hero-type', { scale: 0.84, yPercent: -16, opacity: 0, transformOrigin: '50% 0%' }, 0)
-      .to('.portrait-canvas', { scale: 0.9, yPercent: -6, opacity: 0.2, transformOrigin: '50% 40%' }, 0)
+      .to('.hero-type', { scale: 0.84, yPercent: -16, opacity: 0, transformOrigin: '50% 0%', duration: 1 }, 0)
+      .to('.portrait-canvas', {
+        opacity: 0, z: 0, force3D: true, duration: portraitExitProgress, ease: 'power1.in',
+      }, 0)
       .to('.hero-scroll', { opacity: 0, duration: 0.25 }, 0)
   }, { scope: hero, dependencies: [settled, reduced], revertOnUpdate: true })
 

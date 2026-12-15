@@ -344,7 +344,32 @@ for (const [width, height, reducedMotion] of [[1440, 900, 'no-preference'], [320
     await expect(room.getByRole('heading', { level: 1 })).toHaveText('Prune')
     await expect(room.getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute('href', 'https://github.com/bieuzl/prune')
     await expect(room.locator('.case-chapter')).toHaveCount(4)
-    await page.keyboard.press('Escape')
+    if (reducedMotion === 'reduce') {
+      await page.keyboard.press('Escape')
+    } else {
+      const exitScales = await room.locator('.room-bar .room-back').evaluate((button: HTMLButtonElement) =>
+        new Promise<number[]>((resolve) => {
+          const portfolio = document.querySelector<HTMLElement>('.portfolio')!
+          const camera = portfolio.querySelector('.door-camera')!
+          const scales: number[] = []
+          const sample = () => {
+            if (portfolio.dataset.journalPhase === 'corridor') {
+              resolve(scales)
+              return
+            }
+            if (portfolio.dataset.journalPhase === 'leaving') {
+              const transform = getComputedStyle(camera).transform
+              scales.push(transform === 'none' ? 1 : new DOMMatrixReadOnly(transform).a)
+            }
+            requestAnimationFrame(sample)
+          }
+          button.click()
+          requestAnimationFrame(sample)
+        }),
+      )
+      expect(exitScales.length).toBeGreaterThan(0)
+      expect(Math.max(...exitScales)).toBeCloseTo(1, 3)
+    }
     await expect(prune).toBeFocused()
     await expect.poll(() => track.evaluate((node) => node.scrollLeft)).toBe(roomOffset)
     await page.keyboard.press('ArrowLeft')

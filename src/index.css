@@ -37,7 +37,7 @@ a { text-decoration: none; }
 }
 .door-camera { position: absolute; inset: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .portfolio:is([data-journal-phase="entering"], [data-journal-phase="leaving"]) .door-camera,
+  .portfolio[data-journal-phase="entering"] .door-camera,
   .door-bay[data-selected="true"] .door-leaf,
   .door-button[data-focused="true"] .door-sheen {
     will-change: transform;

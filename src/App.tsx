@@ -117,11 +117,7 @@ export default function App() {
     const interior = room.current
     if (!selectedDoor || !lens || !interior || !transitioning) return
     const button = lens.querySelector<HTMLElement>(`[data-door="${selectedDoor}"]`)
-    const aperture = button?.querySelector<HTMLElement>('.door-reveal')
     const leaf = button?.querySelector<HTMLElement>('.door-leaf')
-    const lever = button?.querySelector<HTMLElement>('.door-lever')
-    const galleryControls = corridor.current?.querySelectorAll('.gallery-contact, .gallery-scroll-guide')
-    if (!aperture || !leaf || !lever) return
 
     const finish = () => {
       if (phase === 'entering') dispatch({ type: 'entered' })
@@ -136,13 +132,27 @@ export default function App() {
       return
     }
 
+    if (phase === 'leaving') {
+      const exit = gsap.timeline({ onComplete: finish })
+        .fromTo(interior, { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.28, ease: 'power1.inOut' })
+      if (leaf) exit.fromTo(leaf, { rotationY: 28 }, { rotationY: 0, duration: 0.53, ease: 'power2.inOut' }, 0.05)
+      return
+    }
+
+    const aperture = button?.querySelector<HTMLElement>('.door-reveal')
+    const lever = button?.querySelector<HTMLElement>('.door-lever')
+    const galleryControls = corridor.current?.querySelectorAll('.gallery-contact, .gallery-scroll-guide')
+    if (!aperture || !leaf || !lever) {
+      finish()
+      return
+    }
     const opening = aperture.getBoundingClientRect()
     const frame = lens.getBoundingClientRect()
     const centerX = opening.left + opening.width * 0.53
     const centerY = opening.top + opening.height * 0.59
     const scale = 1.24 * Math.max(window.innerWidth / opening.width, window.innerHeight / (opening.height * 0.63))
     gsap.set(lens, { transformOrigin: `${centerX - frame.left}px ${centerY - frame.top}px` })
-    const timeline = gsap.timeline({ paused: true })
+    const timeline = gsap.timeline({ onComplete: finish })
       .fromTo(lever, { rotation: 0 }, { rotation: 18, duration: 0.14, ease: 'power2.out' }, 0)
       .to(lever, { rotation: 0, duration: 0.24, ease: 'power2.out' }, 0.19)
       .fromTo(leaf, { rotationY: 0 }, { rotationY: 79, duration: 0.62, ease: 'power2.inOut' }, 0.11)
@@ -154,9 +164,6 @@ export default function App() {
       .fromTo(interior, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.29, ease: 'power1.inOut' }, 1.08)
 
     if (galleryControls?.length) timeline.fromTo(galleryControls, { opacity: 1 }, { opacity: 0, duration: 0.29 }, 0.74)
-
-    if (phase === 'entering') timeline.eventCallback('onComplete', finish).play()
-    else timeline.progress(1).eventCallback('onReverseComplete', finish).reverse()
   }, { scope: page, dependencies: [phase, selectedDoor, transitioning, reduced], revertOnUpdate: true })
 
   return (
